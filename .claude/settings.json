@@ -1,9 +1,19 @@
 {
   "permissions": {
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git -C * push *)"
+    ],
     "deny": [
       "Edit(/ex2/**)",
-      "Bash(git push *)",
-      "Bash(git -C * push *)",
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f *)",
+      "Bash(git push * -f)",
+      "Bash(git -C * push *--force*)",
+      "Bash(git -C * push *-f *)",
+      "Bash(git -C * push *-f)",
       "Bash(rm *)",
       "Bash(pip install *)",
       "Bash(pip3 install *)",
