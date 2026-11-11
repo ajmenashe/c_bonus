@@ -1,5 +1,3 @@
-c_bonus: a small project repo.
+# CampusRoute (Bonus Project)
 
-Maintained by Albert.
-
-Checking if it works from phone.
+The full README comes later.

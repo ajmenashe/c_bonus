@@ -1,0 +1,23 @@
+# Folder owners. GitHub requests a review from these people
+# when a pull request changes files in their folder.
+# Replace the placeholder GitHub usernames before merging.
+
+/ex2/                  @avisamter-lgtm
+/binding/              @avisamter-lgtm
+/router/               @avisamter-lgtm
+/visualizer/           @ajmenashe
+/tests/                @ajmenashe
+/fuzz/                 @ajmenashe
+/.github/workflows/    @ajmenashe
+/data/                 @eitanabboudi
+/planner/              @eitanabboudi
+/bench/                @eitanabboudi
+/README.md             @eitanabboudi
+
+# Shared files: everyone reviews changes
+/CLAUDE.md             @avisamter-lgtm @ajmenashe @eitanabboudi
+/AI_LOG.md             @avisamter-lgtm @ajmenashe @eitanabboudi
+/CONTRACT.md           @avisamter-lgtm @ajmenashe @eitanabboudi
+/.claude/              @avisamter-lgtm @ajmenashe @eitanabboudi
+/docs/plans/           @avisamter-lgtm @ajmenashe @eitanabboudi
+/Makefile              @avisamter-lgtm @ajmenashe @eitanabboudi
