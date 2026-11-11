@@ -2,8 +2,6 @@
 
 c_bonus: a small project repo. <!-- TODO: replace with a one-line description -->
 
-Maintained by Albert.
-
 ## Project structure
 
 | Folder     | Purpose                                              |
