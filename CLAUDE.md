@@ -8,7 +8,7 @@ Some are also enforced in `.claude/settings.json`. Follow them even where they a
 1. **Never modify `ex2/`.** It is Avi's submitted Ex2 and the course checks that the original C logic was kept. Read it, call it, link against it, but don't edit, move, reformat or delete anything in it. New C code goes in `router/` or `visualizer/`.
 2. **Plan before code.** Explain the relevant code and propose a plan (the files you will create or change, and why) before writing anything. For a big task, save the approved plan as `docs/plans/<task>.md`.
 3. **Ask before installing anything** (pip, npm, apt, ...) or running a command the user hasn't seen before. Name the exact package and why it's needed.
-4. **Never push, force-push, or make anything public** (repo visibility, gists, uploads) without asking. Never rewrite history on a shared branch.
+4. **Push only when the user explicitly asks you to.** Never push on your own initiative, and a request to push covers that one push, not later ones. Never force-push or make anything public (repo visibility, gists, uploads) without asking. Never rewrite history on a shared branch.
 5. **C code must build warning-free** with `-Wall -Wextra -Werror -std=c99`.
 6. **Stay in your folder.** Each folder has one owner (see `.github/CODEOWNERS`). Change someone else's folder only when asked, and say so in the PR.
 7. **Never claim tests pass without running them.** Show the command and its output.
@@ -35,4 +35,4 @@ Some are also enforced in `.claude/settings.json`. Follow them even where they a
 
 ## Known limits of the guardrails
 
-`.claude/settings.json` blocks editing `ex2/`, `git push`, `rm`, package installs and `sudo`, and disables auto and bypass-permissions modes. The Claude Code docs say Bash rules are pattern matches and "not a security boundary": a differently-spelled command can get past them. That's why these written rules still matter.
+`.claude/settings.json` blocks editing `ex2/`, force-push, `rm`, package installs and `sudo`, makes every other `git push` ask for approval, and disables auto and bypass-permissions modes. A `+branch` refspec also force-pushes and isn't caught by the force-push patterns. The Claude Code docs say Bash rules are pattern matches and "not a security boundary": a differently-spelled command can get past them. That's why these written rules still matter.
