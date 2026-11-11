@@ -1,0 +1,41 @@
+# Build output
+build/
+cmake-build-*/
+*.o
+*.so
+*.dylib
+*.a
+sort_lines
+
+# IDEs
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# C coverage
+*.gcda
+*.gcno
+*.gcov
+
+# Fuzzing output
+fuzz/corpus/
+crash-*
+leak-*
+timeout-*
+
+# Data: raw GTFS feed is large and never committed
+data/raw/
+
+# Course PDFs and secrets
+*.pdf
+.env
+
+# Personal agent settings (shared rules live in .claude/settings.json)
+.claude/settings.local.json
