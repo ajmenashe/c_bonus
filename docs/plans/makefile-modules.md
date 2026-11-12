@@ -2,7 +2,7 @@
 
 Owner: shared (`Makefile`, `CLAUDE.md`, `.claude/` are reviewed by all three; `binding/` is Avi's, `visualizer/` is Albert's).
 Branch: `makefile-modules`.
-Status: **proposed, waiting for Avi and Eitan to agree.** No build files change until they do.
+Status: **approved by Avi and Eitan (2026-11-12), implemented on this branch.** See "Note for Avi" at the end for what changed in `binding/`.
 
 ## Why
 
@@ -110,3 +110,27 @@ CODEOWNERS already lists all three for `/Makefile`. Turning on branch protection
 | `docs/plans/makefile-modules.md` | shared | this plan |
 
 `ex2/` isn't touched, and nothing needs installing.
+
+## Note for Avi: what changed for Part A
+
+Your build rules moved out of the top-level `Makefile` into a new file in your folder, **`binding/module.mk`**. The commands they run are exactly the same. `make -n all`, `make -n binding` and `make -n clean` print the same commands as before the change.
+
+**Moved from `Makefile` to `binding/module.mk`:**
+- the `libbus.so` rule: `$(CC) $(CFLAGS) -fPIC -shared ... -o binding/libbus.so`
+- the `binding` target (`make binding` still works the same way)
+
+**Renamed, inside `binding/module.mk` only:**
+- `LIB` → `BINDING_LIB` and `LIB_SRC` → `BINDING_SRC`, so they can't clash with another folder's variables. Nothing outside the Makefiles used the old names.
+
+**How it's wired in:** three lines in `binding/module.mk` register it with the top-level `Makefile`:
+```make
+ALL_TARGETS += $(BINDING_LIB)   # make all builds libbus.so
+PHONY       += binding
+CLEAN_FILES += $(BINDING_LIB)   # make clean removes libbus.so
+```
+
+**Not changed:** `binding/bus_module.py`, `binding/demo.py`, `ex2/`, and where `libbus.so` ends up (still `binding/libbus.so`, where `bus_module.py` loads it).
+
+**From now on:** to change how Part A builds, edit `binding/module.mk`, not the top-level `Makefile`. `CLAUDE.md` rule 10 says this, and `.claude/settings.json` stops Claude from editing the top-level `Makefile`.
+
+**Checked:** `make clean && make all` builds `binding/libbus.so` warning-free, and `make clean` removes it. I didn't run `binding/demo.py`; worth a quick run on your side.
