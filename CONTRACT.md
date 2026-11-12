@@ -36,6 +36,7 @@ Every function takes a list (any iterable) of lines, copies it into a new C arra
 - `key` for `quick_sort` and `partition`: `"distance"`, `"duration"` or `"frequency"`. `is_sorted` also accepts `"name"`. Anything else raises `ValueError`.
 - Sorts are ascending. `quick_sort` is not stable: lines with equal keys may change order.
 - **0 or 1 lines never reach C** (Ex2's `end` is `start + n - 1`, invalid for n = 0): sorts return a copy, `is_sorted` returns `True`, `partition` returns `(copy, 0)` for one line and raises `ValueError` for none, and `is_equal` returns whether both are empty when either side is empty.
+- **At most `MAX_LINES` = 10,000 lines** for `bubble_sort` and `quick_sort`; more raises `ValueError` before anything reaches C. Ex2's quicksort recurses once per line on sorted or equal-key input, so a bigger list can overflow the C stack and crash Python. `partition`, `is_sorted` and `is_equal` have no limit.
 - If `libbus.so` can't be loaded, `import bus_module` raises `ImportError`.
 
 ## Part C: data files

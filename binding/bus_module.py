@@ -15,7 +15,7 @@ import ctypes
 from pathlib import Path
 
 __all__ = [
-    "BusLine", "DISTANCE", "DURATION", "FREQUENCY",
+    "BusLine", "DISTANCE", "DURATION", "FREQUENCY", "MAX_LINES",
     "bubble_sort", "quick_sort", "partition", "is_sorted", "is_equal",
 ]
 
@@ -25,6 +25,11 @@ NAME_LEN = 21                      # #define NAME_LEN 21
 MAX_NAME_BYTES = NAME_LEN - 1      # room for the terminating '\0'
 C_INT_MIN = -(2 ** 31)
 C_INT_MAX = 2 ** 31 - 1
+
+# Most lines a sort wrapper passes to C. Ex2's quicksort uses the last element
+# as pivot and recurses once per line on sorted or equal-key input, so a large
+# list can overflow the C stack and crash the whole Python process.
+MAX_LINES = 10_000
 
 
 class BusLine(ctypes.Structure):
@@ -125,6 +130,14 @@ def _check_lines(lines):
     return [_check_line(line, i) for i, line in enumerate(lines)]
 
 
+def _check_count(checked, func):
+    if len(checked) > MAX_LINES:
+        raise ValueError(
+            f"{func}: got {len(checked)} lines, max is {MAX_LINES} "
+            "(Ex2's C quicksort can overflow the stack on large sorted input)"
+        )
+
+
 def _as_tuples(checked):
     """Checked lines back to (str, int, int, int) tuples, without touching C."""
     return [(name.decode("utf-8"), d, du, f) for name, d, du, f in checked]
@@ -162,8 +175,12 @@ def _from_array(arr):
 
 
 def bubble_sort(lines):
-    """Sort by name with C bus_bubble_sort. Returns a new list of tuples."""
+    """Sort by name with C bus_bubble_sort. Returns a new list of tuples.
+
+    Raises ValueError for more than MAX_LINES lines.
+    """
     checked = _check_lines(lines)
+    _check_count(checked, "bubble_sort")
     if len(checked) < 2:
         return _as_tuples(checked)
     arr = _to_array(checked)
@@ -172,9 +189,13 @@ def bubble_sort(lines):
 
 
 def quick_sort(lines, key):
-    """Sort by key ("distance", "duration" or "frequency") with C bus_quick_sort."""
+    """Sort by key ("distance", "duration" or "frequency") with C bus_quick_sort.
+
+    Raises ValueError for more than MAX_LINES lines.
+    """
     _check_key(key, _SORT_TYPES)
     checked = _check_lines(lines)
+    _check_count(checked, "quick_sort")
     if len(checked) < 2:
         return _as_tuples(checked)
     arr = _to_array(checked)
