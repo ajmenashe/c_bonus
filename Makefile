@@ -19,11 +19,18 @@ EX2_HDR   := $(wildcard ex2/*.h)
 LIB_SRC := ex2/sort_bus_lines.c ex2/test_bus_lines.c
 LIB     := binding/libbus.so
 
-.PHONY: all test demo clean binding
+.PHONY: all test demo clean binding visualizer viz-demo
 
-all: $(BUILD_DIR)/sort_lines $(LIB)
+all: $(BUILD_DIR)/sort_lines $(LIB) visualizer
 
 binding: $(LIB)
+
+# Part B visualizer (visualizer/Makefile builds into build/visualizer/).
+visualizer:
+	$(MAKE) -C visualizer
+
+viz-demo: visualizer
+	./$(BUILD_DIR)/visualizer/visualize bubble --fake-base 0x1000
 
 $(BUILD_DIR)/sort_lines: $(EX2_SRC) $(EX2_HDR) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(EX2_SRC) -o $@
