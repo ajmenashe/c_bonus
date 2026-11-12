@@ -8,7 +8,7 @@ One line after every meaningful agent session. The "what was wrong" and "how we 
 |---|---|
 | Avi | Claude Code |
 | Albert | Claude Code |
-| Eitan | TBD |
+| Eitan | Claude Code |
 
 ## Log
 
