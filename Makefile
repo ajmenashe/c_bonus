@@ -3,9 +3,14 @@
 #   make test   run all tests
 #   make demo   run the demo
 #   make clean  remove build output
-#   make binding  build only binding/libbus.so (Part A)
+# Each folder adds its own targets (e.g. make binding, make viz-demo) in its module.mk.
 # Build output goes in build/ so nothing is ever written into ex2/.
-# The one exception is binding/libbus.so, which bus_module.py loads from its own folder.
+#
+# Don't edit this file to add a part. Instead, create <your-folder>/module.mk:
+#   - paths are relative to the repo root (visualizer/..., not ...)
+#   - add to the shared lists with += only: ALL_TARGETS, PHONY, CLEAN_FILES
+#   - prefix your own variables with your folder name (VIZ_..., BINDING_...)
+# Changes to this file need all three of us to agree (see CLAUDE.md, rule 10).
 
 CC     = gcc
 CFLAGS = -Wall -Wextra -Werror -std=c99
@@ -15,28 +20,24 @@ BUILD_DIR := build
 EX2_SRC   := $(wildcard ex2/*.c)
 EX2_HDR   := $(wildcard ex2/*.h)
 
-# Part A: shared library from Ex2's sort and checker code (no main.c).
-LIB_SRC := ex2/sort_bus_lines.c ex2/test_bus_lines.c
-LIB     := binding/libbus.so
+# Shared lists. Each module.mk adds to them with +=.
+ALL_TARGETS := $(BUILD_DIR)/sort_lines
+PHONY       :=
+CLEAN_FILES := $(BUILD_DIR)
 
-.PHONY: all test demo clean binding visualizer viz-demo
+# Must come before the all: line, which reads $(ALL_TARGETS) when it's parsed.
+include $(sort $(wildcard */module.mk))
 
-all: $(BUILD_DIR)/sort_lines $(LIB) visualizer
+# Without this, the first rule in an included module.mk would become the default goal.
+.DEFAULT_GOAL := all
 
-binding: $(LIB)
+.PHONY: all test demo clean $(PHONY)
 
-# Part B visualizer (visualizer/Makefile builds into build/visualizer/).
-visualizer:
-	$(MAKE) -C visualizer
+all: $(ALL_TARGETS)
 
-viz-demo: visualizer
-	./$(BUILD_DIR)/visualizer/visualize bubble --fake-base 0x1000
-
+# Ex2's program. It's built here because ex2/ can't be edited, so it has no module.mk.
 $(BUILD_DIR)/sort_lines: $(EX2_SRC) $(EX2_HDR) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(EX2_SRC) -o $@
-
-$(LIB): $(LIB_SRC) $(EX2_HDR)
-	$(CC) $(CFLAGS) -fPIC -shared $(LIB_SRC) -o $@
 
 $(BUILD_DIR):
 	mkdir -p $@
@@ -54,4 +55,4 @@ demo:
 	@echo "No demo yet: planner/ isn't built."
 
 clean:
-	$(RM) -r $(BUILD_DIR) $(LIB)
+	$(RM) -r $(CLEAN_FILES)
