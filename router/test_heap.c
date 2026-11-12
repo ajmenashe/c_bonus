@@ -229,6 +229,19 @@ static void test_random_against_reference (void)
     heap_free (h);
 }
 
+/* A capacity whose byte size can't fit in size_t is refused, and *out is
+ * cleared even though it held a valid heap before the call. */
+static void test_overflow (void)
+{
+    MinHeap *h = NULL;
+    CHECK (heap_create (0, &h) == HEAP_OK);
+    MinHeap *h2 = h;   /* non-NULL, so the check below means something */
+    CHECK (heap_create (SIZE_MAX, &h2) == HEAP_ERR_OVERFLOW);
+    CHECK (h2 == NULL);
+    CHECK (heap_size (h) == 0);   /* the original heap is untouched */
+    heap_free (h);
+}
+
 static void test_null_handling (void)
 {
     HeapItem item = {1, 2};
@@ -236,6 +249,8 @@ static void test_null_handling (void)
     CHECK (heap_create (0, NULL) == HEAP_ERR_NULL);
     CHECK (heap_push (NULL, 1, 1) == HEAP_ERR_NULL);
     CHECK (heap_pop_min (NULL, &item) == HEAP_ERR_NULL);
+    CHECK (item.cost == 1 && item.state == 2);   /* out untouched */
+    CHECK (heap_pop_min (NULL, NULL) == HEAP_ERR_NULL);
     CHECK (heap_create (0, &h) == HEAP_OK);
     CHECK (heap_push (h, 1, 1) == HEAP_OK);
     CHECK (heap_pop_min (h, NULL) == HEAP_ERR_NULL);
@@ -255,6 +270,7 @@ int main (void)
     test_ties ();
     test_extremes ();
     test_random_against_reference ();
+    test_overflow ();
     test_null_handling ();
 
     printf ("test_heap: %d checks, %d failed\n", g_checks, g_failures);

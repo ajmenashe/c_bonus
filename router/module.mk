@@ -1,7 +1,5 @@
 # router/: heap (more engines later). Included by the top-level Makefile;
 # paths are relative to the repo root.
-# Until the module.mk collector is merged, run:
-#   make -f Makefile -f router/module.mk router-test
 ROUTER_BUILD     := $(BUILD_DIR)/router
 ROUTER_HEAP_SRC  := router/heap.c
 ROUTER_HEAP_HDR  := router/heap.h

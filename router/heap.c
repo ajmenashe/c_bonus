@@ -114,14 +114,23 @@ void heap_free (MinHeap *heap)
     free (heap);
 }
 
-/* Doubles the capacity. On failure the heap is unchanged. */
+/* Doubles the capacity (or sets it to the default if it is 0). On failure the
+ * heap is unchanged. */
 static HeapStatus grow (MinHeap *heap)
 {
-    if (heap->capacity > HEAP_MAX_CAPACITY / 2)
+    size_t new_capacity;
+    if (heap->capacity == 0)
     {
-        return HEAP_ERR_OVERFLOW;
+        new_capacity = HEAP_DEFAULT_CAPACITY;
     }
-    size_t new_capacity = heap->capacity * 2;
+    else
+    {
+        if (heap->capacity > HEAP_MAX_CAPACITY / 2)
+        {
+            return HEAP_ERR_OVERFLOW;
+        }
+        new_capacity = heap->capacity * 2;
+    }
     HeapItem *bigger = realloc (heap->items, new_capacity * sizeof (HeapItem));
     if (bigger == NULL)
     {

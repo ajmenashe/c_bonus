@@ -6,7 +6,8 @@
  *
  * Lazy deletion: there is no decrease-key. When a state's cost improves,
  * push it again. The heap may then hold the same state several times, and
- * the caller skips stale items when it pops them:
+ * the caller skips stale items when it pops them. The heap doesn't check
+ * states: every pushed state must be in [0, n), where n is the length of dist.
  *
  *     HeapItem item;
  *     while (heap_pop_min (h, &item) == HEAP_OK)
@@ -20,7 +21,8 @@
  * pop order is fully deterministic.
  *
  * Every function that can fail returns a HeapStatus. On error nothing changes:
- * the heap and any output argument are left as they were.
+ * the heap and any output argument are left as they were, except that
+ * heap_create sets *out to NULL.
  */
 
 #include <stddef.h>
