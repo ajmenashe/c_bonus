@@ -6,6 +6,7 @@
     ],
     "deny": [
       "Edit(/ex2/**)",
+      "Edit(/Makefile)",
       "Bash(git push --force*)",
       "Bash(git push * --force*)",
       "Bash(git push -f *)",
