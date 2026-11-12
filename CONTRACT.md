@@ -8,7 +8,16 @@ This file defines the interfaces between our parts, so each of us can build agai
 
 ### `BusLine` structure
 
-TBD
+A line is a Python tuple `(name, distance, duration, frequency)`:
+
+| Field | Python type | Limits enforced by the binding |
+|---|---|---|
+| `name` | `str` | UTF-8 encoded at most 20 bytes, no NUL character |
+| `distance`, `duration`, `frequency` | `int` (not `bool`) | fits in a C `int` |
+
+A line that breaks these raises `TypeError` (wrong type or shape) or `ValueError` (too long, out of range). The binding does not apply Ex2's input rules (a-z0-9 names, distance 0-1000, and so on); callers that need them check them.
+
+Internally this maps to `ctypes` `BusLine` with fields `name: c_char * 21`, `distance`, `duration`, `frequency: c_int`, matching `struct BusLine` in `ex2/sort_bus_lines.h`.
 
 ### Functions
 
