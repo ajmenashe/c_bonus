@@ -6,6 +6,8 @@ This file defines the interfaces between our parts, so each of us can build agai
 
 ## Part A: Python binding API
 
+**DRAFT proposed by Avi (2026-11-12), not yet agreed.** Implemented in `binding/bus_module.py`, which loads `binding/libbus.so` (`make binding`). Every sort and check runs in Ex2's C code; the binding never sorts in Python and has no Python fallback.
+
 ### `BusLine` structure
 
 A line is a Python tuple `(name, distance, duration, frequency)`:
