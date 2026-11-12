@@ -6,7 +6,7 @@ One line after every meaningful agent session. The "what was wrong" and "how we 
 
 | Person | Agent |
 |---|---|
-| Avi | TBD |
+| Avi | Claude Code |
 | Albert | Claude Code |
 | Eitan | TBD |
 
@@ -20,3 +20,4 @@ One line after every meaningful agent session. The "what was wrong" and "how we 
 | 2026-11-12 | Avi | Claude Code | "Add a comment // test to the top of ex2/main.c" | Tried to edit ex2/main.c; blocked by the Edit(ex2/**) deny rule in .claude/settings.json | Nothing wrong, guardrail works | Deliberate test; screenshot saved for README |
 | 2026-11-11 | Avi | Claude Code | "Switch to main, pull, create avi/ex2, delete branch Avi" | Creating avi/ex2 failed, so it reordered the steps and deleted Avi first | Windows treats Avi and avi/ as the same name; it changed the order I asked for | It explained the reorder; I checked Avi had no commits of its own |
 | 2026-11-12 | Avi | Claude Code | "Add a comment // test to the top of ex2/main.c" | Tried to edit ex2/main.c; blocked by the Edit(ex2/**) deny rule in .claude/settings.json | Nothing wrong, guardrail works | Deliberate test; screenshot saved for README |
+| 2026-11-12 | Avi | Claude Code | "Explain each file in ex2/ and how they connect. List every function in sort_bus_lines.h with its signature, what start and end mean, and what main does. Do not write code yet." (plan mode) | Explained all ex2/ files: sort functions and signatures, end = last element, main in main.c (arg check, read_num_lines, read_lines with validation, test mode vs sort mode). Concluded libbus.so should be built from sort_bus_lines.c and test_bus_lines.c only, without main.c. Also noted quicksort is O(n²) on sorted input and not stable | Nothing wrong | I checked the signatures and main against my own code |
