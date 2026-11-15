@@ -1,1 +1,65 @@
-line,direction,from_stop_id,to_stop_id,distance_m,duration_s,frequency_min
+line,direction,frequency_min,seq,stop,minute
+42,0,20,1,Safra Campus/University Entry Terminal,0
+42,0,20,2,Herzl Boulevard/Yitshak Rabin Boulevard,4
+42,0,20,3,Ramot Junction/Yadin,12
+42,0,20,4,Commercial Center/HaHagana,19
+42,0,20,5,Churchill Blvd/Katzir,22
+42,0,20,6,Hebrew University Mount Scopus/Martin Buber,24
+42,0,20,7,Mount Scopus Terminal/Martin Buber,27
+42,1,20,1,Mount Scopus Terminal/Martin Buber,0
+42,1,20,2,Hebrew University Mount Scopus/Martin Buber,3
+42,1,20,3,Churchill Blvd/Katzir,5
+42,1,20,4,Commercial Center/HaHagana,8
+42,1,20,5,Ramot Junction/Yadin,15
+42,1,20,6,Herzl Boulevard/Yitshak Rabin Boulevard,23
+42,1,20,7,Safra Campus/University Entry Terminal,27
+68,0,15,1,Safra Campus/University Entry Terminal,0
+68,0,15,2,Central Station/Yafo,5
+68,0,15,3,Bar Ilan/Tzfania,9
+68,0,15,4,Eshkol Blvd/Mishmar HaGvul,12
+68,0,15,5,Givat Hamivtar LR Station,18
+68,0,15,6,Commercial Center/HaHagana,20
+68,0,15,7,Churchill Blvd/Katzir,22
+68,0,15,8,Hebrew University Mount Scopus/Martin Buber,24
+68,0,15,9,Mount Scopus Terminal/Martin Buber,26
+68,1,15,1,Mount Scopus Terminal/Martin Buber,0
+68,1,15,2,Hebrew University Mount Scopus/Martin Buber,2
+68,1,15,3,Churchill Blvd/Katzir,4
+68,1,15,4,Commercial Center/HaHagana,6
+68,1,15,5,Givat Hamivtar LR Station,8
+68,1,15,6,Eshkol Blvd/Mishmar HaGvul,14
+68,1,15,7,Bar Ilan/Tzfania,17
+68,1,15,8,Central Station/Yafo,21
+68,1,15,9,Safra Campus/University Entry Terminal,26
+19,0,20,1,HaDavidka Square/HaNeviim,0
+19,0,20,2,HaNeviim/HaRav Kook,2
+19,0,20,3,Bar Lev/Shivte Israel,8
+19,0,20,4,Shimon HaTzadik LR Station/Bar Lev,10
+19,0,20,5,Churchill Blvd/Katzir,17
+19,0,20,6,Mount Scopus Terminal/Martin Buber,22
+19,1,20,1,Mount Scopus Terminal/Martin Buber,0
+19,1,20,2,Churchill Blvd/Katzir,5
+19,1,20,3,Shimon HaTzadik LR Station/Bar Lev,12
+19,1,20,4,Bar Lev/Shivte Israel,14
+19,1,20,5,HaNeviim/HaRav Kook,20
+19,1,20,6,HaDavidka Square/HaNeviim,22
+7,0,15,1,Leib Yoffe/Moses,0
+7,0,15,2,Bethlehem Road/Yehuda,5
+7,0,15,3,Martin Luther King/Emek Refaim,9
+7,0,15,4,Jabotinsky/David HaMelech,10
+7,0,15,5,Safra Campus/University Entry Terminal,25
+7,1,15,1,Safra Campus/University Entry Terminal,0
+7,1,15,2,Jabotinsky/David HaMelech,15
+7,1,15,3,Martin Luther King/Emek Refaim,16
+7,1,15,4,Bethlehem Road/Yehuda,20
+7,1,15,5,Leib Yoffe/Moses,25
+lr3,0,10,1,Mahane Yehuda LR,0
+lr3,0,10,2,HaTurim LR,2
+lr3,0,10,3,Binyanei HaUma LR,3
+lr3,0,10,4,Government Complex LR,5
+lr3,0,10,5,Givat Ram LR,7
+lr3,1,10,1,Givat Ram LR,0
+lr3,1,10,2,Government Complex LR,2
+lr3,1,10,3,Binyanei HaUma LR,4
+lr3,1,10,4,HaTurim LR,5
+lr3,1,10,5,Mahane Yehuda LR,7
