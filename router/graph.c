@@ -341,6 +341,44 @@ static int is_decimal (const char *s)
     return *s == '\0';
 }
 
+/* Value of a string that passed is_decimal. Doesn't use strtod, whose
+ * decimal point depends on the locale (LC_NUMERIC). The whole part is read
+ * left to right (a huge one becomes inf, which the range check rejects); the
+ * fraction right to left, so it stays below 1 for any number of digits.
+ * Within about one ulp of strtod's correctly rounded result. */
+static double decimal_value (const char *s)
+{
+    int negative = 0;
+    if (*s == '-')
+    {
+        negative = 1;
+        s++;
+    }
+    double whole = 0.0;
+    while (is_digit (*s))
+    {
+        whole = whole * 10.0 + (*s - '0');
+        s++;
+    }
+    double fraction = 0.0;
+    if (*s == '.')
+    {
+        const char *first = s + 1;
+        const char *p = first;
+        while (is_digit (*p))
+        {
+            p++;
+        }
+        while (p > first)
+        {
+            p--;
+            fraction = (fraction + (*p - '0')) / 10.0;
+        }
+    }
+    double value = whole + fraction;
+    return negative ? -value : value;
+}
+
 static GraphStatus decimal_field (const Reader *r, const char *field, const char *column,
                                   double limit, double *out, GraphError *err)
 {
@@ -349,7 +387,7 @@ static GraphStatus decimal_field (const Reader *r, const char *field, const char
         return set_error (err, GRAPH_ERR_NOT_DECIMAL, r->name, r->line_no,
                           "%s must match -?[0-9]+(.[0-9]+)?", column);
     }
-    double value = strtod (field, NULL);
+    double value = decimal_value (field);
     if (!(value >= -limit && value <= limit))
     {
         return set_error (err, GRAPH_ERR_RANGE, r->name, r->line_no,

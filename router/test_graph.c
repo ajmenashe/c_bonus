@@ -8,6 +8,7 @@
 
 #include "graph.h"
 
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -469,7 +470,9 @@ static int write_many_segs (int n)
     return fclose (fp) == 0 && write_file (g_stops_path, BASE_STOPS, strlen (BASE_STOPS));
 }
 
-static void load_written (const char *label, GraphStatus want, long want_line, int want_count)
+/* want_stops and want_edges are checked only when want is GRAPH_OK. */
+static void load_written (const char *label, GraphStatus want, long want_line,
+                          int want_stops, int want_edges)
 {
     Graph *g = NULL;
     GraphError err;
@@ -481,8 +484,8 @@ static void load_written (const char *label, GraphStatus want, long want_line, i
     }
     if (want == GRAPH_OK)
     {
-        CHECK (g != NULL && (graph_num_stops (g) == want_count
-                             || graph_num_edges (g) == want_count));
+        CHECK (g != NULL && graph_num_stops (g) == want_stops
+               && graph_num_edges (g) == want_edges);
     }
     else
     {
@@ -495,13 +498,44 @@ static void load_written (const char *label, GraphStatus want, long want_line, i
 static void test_size_limits (void)
 {
     CHECK (write_many_stops (GRAPH_MAX_STOPS));
-    load_written ("10000 stops", GRAPH_OK, 0, GRAPH_MAX_STOPS);
+    load_written ("10000 stops", GRAPH_OK, 0, GRAPH_MAX_STOPS, 2);   /* BASE_SEGS */
     CHECK (write_many_stops (GRAPH_MAX_STOPS + 1));
-    load_written ("10001 stops", GRAPH_ERR_TOO_MANY_ROWS, GRAPH_MAX_STOPS + 2, 0);
+    load_written ("10001 stops", GRAPH_ERR_TOO_MANY_ROWS, GRAPH_MAX_STOPS + 2, 0, 0);
     CHECK (write_many_segs (GRAPH_MAX_SEGMENTS));
-    load_written ("100000 segments", GRAPH_OK, 0, GRAPH_MAX_SEGMENTS);
+    load_written ("100000 segments", GRAPH_OK, 0, 3, GRAPH_MAX_SEGMENTS);  /* BASE_STOPS */
     CHECK (write_many_segs (GRAPH_MAX_SEGMENTS + 1));
-    load_written ("100001 segments", GRAPH_ERR_TOO_MANY_ROWS, GRAPH_MAX_SEGMENTS + 2, 0);
+    load_written ("100001 segments", GRAPH_ERR_TOO_MANY_ROWS, GRAPH_MAX_SEGMENTS + 2, 0, 0);
+}
+
+/* Lat/lon parsing must not depend on LC_NUMERIC. Under a comma-decimal
+ * locale, strtod would read "31.77865" as 31. Skipped if no such locale. */
+static void test_locale (const char *stops_path, const char *segs_path)
+{
+    static const char *const names[] = { "de_DE.UTF-8", "de_DE", "German_Germany.1252" };
+    const char *used = NULL;
+    for (size_t i = 0; i < sizeof names / sizeof names[0] && used == NULL; i++)
+    {
+        if (setlocale (LC_NUMERIC, names[i]) != NULL)
+        {
+            used = names[i];
+        }
+    }
+    if (used == NULL)
+    {
+        printf ("locale test skipped (no comma-decimal locale installed)\n");
+        return;
+    }
+    Graph *g = NULL;
+    GraphError err;
+    GraphStatus st = graph_load (stops_path, segs_path, &g, &err);
+    setlocale (LC_NUMERIC, "C");
+    CHECK (st == GRAPH_OK);
+    const Stop *s0 = graph_stop (g, 0);
+    CHECK (s0 != NULL && s0->lat > 31.77864 && s0->lat < 31.77866);
+    CHECK (s0 != NULL && s0->lon > 35.197600 && s0->lon < 35.197602);
+    graph_free (g);
+    CHECK (g_outstanding == 0);
+    printf ("locale test ran with %s\n", used);
 }
 
 static void test_api (void)
@@ -539,8 +573,14 @@ int main (int argc, char **argv)
         fprintf (stderr, "usage: %s <stops.csv> <segments.csv> <case dir>\n", argv[0]);
         return 2;
     }
-    snprintf (g_stops_path, sizeof g_stops_path, "%s/stops.csv", argv[3]);
-    snprintf (g_segs_path, sizeof g_segs_path, "%s/segments.csv", argv[3]);
+    int n1 = snprintf (g_stops_path, sizeof g_stops_path, "%s/stops.csv", argv[3]);
+    int n2 = snprintf (g_segs_path, sizeof g_segs_path, "%s/segments.csv", argv[3]);
+    if (n1 < 0 || (size_t) n1 >= sizeof g_stops_path
+        || n2 < 0 || (size_t) n2 >= sizeof g_segs_path)
+    {
+        fprintf (stderr, "case dir path too long: %s\n", argv[3]);
+        return 2;
+    }
 
     test_real_data (argv[1], argv[2]);
     test_alloc_failures (argv[1], argv[2]);
@@ -551,6 +591,7 @@ int main (int argc, char **argv)
     test_stops_rules ();
     test_segments_rules ();
     test_size_limits ();
+    test_locale (argv[1], argv[2]);
     test_api ();
 
     printf ("%d checks, %d failures\n", g_checks, g_failures);
