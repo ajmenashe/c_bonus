@@ -1,6 +1,6 @@
 # Interface contract
 
-**DRAFT, to be agreed at kickoff.** Nothing here is final until all three of us sign off.
+**DRAFT, to be agreed at kickoff.** Nothing here is final until both of us (Avi and Albert) sign off.
 
 This file defines the interfaces between our parts, so each of us can build against them at the same time. Code against this file; change it only with everyone's agreement (see the change log).
 
@@ -41,9 +41,25 @@ Every function takes a list (any iterable) of lines, copies it into a new C arra
 
 ## Part C: data files
 
+**DRAFT proposed by Avi (2026-11-14), not yet agreed.** Covers `stops.csv` and `segments.csv` only.
+
+### Rules for both files
+
+- UTF-8. The first row is exactly the header shown; fields are comma-separated with no quoting.
+- Integer columns contain digits only: no sign, decimal point or spaces.
+- Any malformed row rejects the whole file. The error names the file and the 1-based line number (the header is line 1).
+- Size limits, not counting the header: `stops.csv` has 2 to 10,000 stops and `segments.csv` has 1 to 100,000 rows. A file outside these limits, including an empty one, is rejected.
+
 ### `stops.csv`
 
-TBD
+Header: `stop_id,name,lat,lon`
+
+| Column | Type | Rule |
+|---|---|---|
+| `stop_id` | integer | exactly 0, 1, ..., N-1 in file order |
+| `name` | text | 1 to 64 bytes, printable English ASCII, no `,`, `"` or `'` |
+| `lat` | decimal | -90 to 90 |
+| `lon` | decimal | -180 to 180 |
 
 ### `routes.csv`
 
@@ -59,7 +75,33 @@ TBD
 
 ### `segments.csv`
 
-TBD
+Header: `line,direction,from_stop_id,to_stop_id,distance_m,duration_s,frequency_min`
+
+One row per hop between consecutive stops of a line, in ride order.
+
+| Column | Type | Rule |
+|---|---|---|
+| `line` | text | Ex2's name rule: only `a-z0-9`, 1 to 20 bytes |
+| `direction` | integer | 0 or 1 |
+| `from_stop_id`, `to_stop_id` | integer | a `stop_id` in `stops.csv`; the two must differ |
+| `distance_m` | integer | 0 to 100,000 |
+| `duration_s` | integer | 1 to 7,200 |
+| `frequency_min` | integer | 1 to 1,440; identical on every row of the same (`line`, `direction`) |
+
+- **Contiguity:** all rows of one (`line`, `direction`) are next to each other in the file.
+- **Chaining:** within one (`line`, `direction`), each row's `to_stop_id` equals the next row's `from_stop_id`.
+
+### Ex2 validation report
+
+For each (`line`, `direction`), the report sums `distance_m` and `duration_s` over its rows and checks the exact sums, with no rounding, against Ex2's ranges:
+
+| Total | Allowed | Ex2 range |
+|---|---|---|
+| distance (sum of `distance_m`) | 0 to 1,000,000 m | 0 to 1000 km |
+| duration (sum of `duration_s`) | 600 to 6,000 s | 10 to 100 min |
+| `frequency_min` | 1 to 50 | 1 to 50 min |
+
+Values are rounded only when printed (km and minutes). Single hops are not checked against Ex2.
 
 ## Part C: router C API
 
@@ -71,7 +113,8 @@ TBD
 
 ## Change log
 
-How a change gets agreed: TBD
+How a change gets agreed: a PR that changes this file, approved by the other person.
 
 | Date | Change | Agreed by |
 |---|---|---|
+| 2026-11-14 | Draft Part C stops.csv / segments.csv | pending (Albert) |
