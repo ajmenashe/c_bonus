@@ -1,6 +1,6 @@
 # CampusRoute
 
-<badge> <!-- VERIFY(Albert) -->
+**TODO(Albert): CI badge** <!-- VERIFY(Albert) -->
 
 **A journey planner for getting between Hebrew University's campuses by bus, built in C on top of the bus-line sorting code from Ex2.**
 
@@ -12,7 +12,7 @@ We started from Avi's Ex2 solution: a `BusLine` struct and two sorts, `bus_bubbl
 
 Ex2 isn't just referenced. It's part of the engine: every road segment is stored as an Ex2 `BusLine`, the line's `frequency` sets how long you wait at the stop, and the alternative routes are ranked by Ex2's own `bus_quick_sort`.
 
-**Team:** Avi Samter (Ex2, Part A, Part C engine, data and router API) and Albert (Part B, tests, fuzzing, CI, map). A third teammate, Eitan, left the project early. Some repo files still say "all three".
+**Team:** Avi Samter (Ex2, Part A, Part C engine, data and router API) and Albert (Part B, tests, fuzzing, CI, map).
 
 ## Architecture
 
@@ -25,7 +25,7 @@ flowchart LR
     BL --> LIBBUS["binding/libbus.so"] --> BUSMOD["binding/bus_module.py<br/>(Part A)"]
     BL -. "same loops, mirrored" .-> VIZ["visualizer/<br/>(Part B)"]
 
-    IN["data/input/*.csv<br/>(hand-collected)"] --> BUILD["planner/build_data.py"] --> CSV["data/stops.csv<br/>data/segments.csv"]
+    IN["data/input/*.csv<br/>(from Google Maps)"] --> BUILD["planner/build_data.py"] --> CSV["data/stops.csv<br/>data/segments.csv"]
 
     subgraph ROUTER["router/ (C, Part C)"]
         GRAPH["graph.c<br/>loader + validation"]
@@ -49,7 +49,7 @@ flowchart LR
 | `visualizer/` | Part B memory visualizer | Albert |
 | `router/` | Heap, graph loader, Dijkstra, C API, and their C tests | Avi |
 | `planner/` | `build_data.py`, `router.py` and its tests and demo; the map | Avi; map: Albert |
-| `data/` | Hand-collected input and the generated `stops.csv` / `segments.csv` | Avi |
+| `data/` | Network input from Google Maps and the generated `stops.csv` / `segments.csv` | Avi |
 | `tests/`, `fuzz/`, `.github/workflows/` | Comparison tests, fuzzing, CI | Albert |
 | `docs/plans/` | The approved plan for every major piece of work | shared |
 | `CONTRACT.md` | The interfaces between our parts (draft, pending Albert's sign-off) | shared |
@@ -126,7 +126,7 @@ We checked the binding against the original program: `binding/demo.py` printed t
 
 ### Warm-up: Fibonacci through ctypes
 
-Before the binding we did the course's Fibonacci warm-up (branch `avi/fib-warmup`). `fib/fib_module.py` loads `libfib.so` and exposes `fib(n)`. It checks its input in Python before calling C: `TypeError` for non-`int` and `bool`, `ValueError` for `n < 0` and `n > 46`, because `fib(47)` overflows a C `int` and `ctypes` would quietly keep only the low 32 bits. The course-provided `fib.c` and `fib.h` are unchanged. `fib/test_fib.py`: 19 passed in WSL.
+Before the binding we did the course's Fibonacci warm-up, in `fib/`. `fib/fib_module.py` loads `libfib.so` and exposes `fib(n)`. It checks its input in Python before calling C: `TypeError` for non-`int` and `bool`, `ValueError` for `n < 0` and `n > 46`, because `fib(47)` overflows a C `int` and `ctypes` would quietly keep only the low 32 bits. The course-provided `fib.c` and `fib.h` are unchanged. `fib/test_fib.py`: 19 passed in WSL.
 
 ## Part B: memory visualizer
 
@@ -140,9 +140,9 @@ make viz-demo
 - **It mirrors Ex2, it doesn't hook it.** `swap_lines` is `static` in `ex2/`, so the visualizer re-implements the sorts line for line and sends an event for every step. The bubble-sort mirror (`visualizer/viz_sorts.c`) keeps Ex2's loop and its `last` and `cur` pointers.
 - **`--fake-base ADDR`** shows `base + index * sizeof(BusLine)` instead of real heap addresses, so the output is the same on every run and can be used in tests and docs. **`--no-color`** and the `NO_COLOR` variable turn colours off, and colours are only used on a terminal.
 - **B.1–B.3** are written up in `docs/part-b/` (pointers in bubble sort, memory layout, a manual simulation), each with the prompt, the answer, and what was wrong when we checked it against the real code.
-- **B.4–B.8:** the quick-sort mirror (with Ex2's `pivot` and `boundary` pointers), the input menu and the full CLI (`visualize quick <distance|duration|frequency>`, `--file`) are finished. <!-- VERIFY(Albert) --> The C tests show that the mirror's final arrays are byte-identical to Ex2's `bus_bubble_sort` and `bus_quick_sort` on <N cases>, and that at every partition step the mirror's pivot matches Ex2's real `partition()`. <!-- VERIFY(Albert) --> The address tests check that every displayed pointer equals `start + index * sizeof(BusLine)`. <!-- VERIFY(Albert) --> They pass under AddressSanitizer and UBSan. <!-- VERIFY(Albert) -->
+- **B.4–B.8:** the quick-sort mirror (with Ex2's `pivot` and `boundary` pointers), the input menu and the full CLI (`visualize quick <distance|duration|frequency>`, `--file`) are finished. <!-- VERIFY(Albert) --> The C tests show that the mirror's final arrays are byte-identical to Ex2's `bus_bubble_sort` and `bus_quick_sort` on **TODO(Albert): number of cases**, and that at every partition step the mirror's pivot matches Ex2's real `partition()`. <!-- VERIFY(Albert) --> The address tests check that every displayed pointer equals `start + index * sizeof(BusLine)`. <!-- VERIFY(Albert) --> They pass under AddressSanitizer and UBSan. <!-- VERIFY(Albert) -->
 
-<viz-demo screenshot> <!-- VERIFY(Albert) -->
+**TODO(Albert): viz-demo screenshot** <!-- VERIFY(Albert) -->
 
 ## Part C: CampusRoute
 
@@ -155,7 +155,7 @@ make viz-demo
 | Directions | 10 (every line both ways) |
 | Segments | 54 stop-to-stop hops |
 
-Avi collected the network by hand from Google Maps: stop names and coordinates go in `data/input/stops_input.csv` (`name,lat,lon`), and each line's stops and minute-by-minute times go in `data/input/lines_input.csv` (`line,direction,frequency_min,seq,stop,minute`). Those two files are only ever edited by a person.
+The stops, their order along each line, the times between stops and the coordinates were read from Google Maps transit routes on 15 Nov 2026 with Claude in Chrome, and spot-checked by Avi. Stop names and coordinates are in `data/input/stops_input.csv` (`name,lat,lon`), and each line's stops and minute-by-minute times are in `data/input/lines_input.csv` (`line,direction,frequency_min,seq,stop,minute`).
 
 `planner/build_data.py` (`make data`) turns them into the two files the engine reads. It uses only the Python standard library.
 
@@ -198,7 +198,7 @@ with Router("data") as r:
 
 **Real output** (`make router-demo`, Givat Ram → Mount Scopus):
 
-![router demo](Images/img.png)
+![router demo](docs/images/demo.png)
 
 | | Line | Wait | Ride | Total | Cost |
 |---|---|---|---|---|---|
@@ -218,7 +218,7 @@ The API is careful about the C/Python boundary:
 
 The map in `planner/` lets you pick two stops and draws the best route and its alternatives, coloured by line, by calling `planner/router.py`. <!-- VERIFY(Albert) -->
 
-<map.gif> <!-- VERIFY(Albert) -->
+**TODO(Albert): map GIF** <!-- VERIFY(Albert) -->
 
 ## Algorithms
 
@@ -305,7 +305,7 @@ From `data/input/lines_input.csv`, the four bus lines take 22–27 minutes each 
 
 ### The router (Avi)
 
-![make router-test](Images/img_1.png)
+![make router-test](docs/images/tests.png)
 
 | Suite | Checks | What it covers |
 |---|---|---|
@@ -333,22 +333,23 @@ Result: **362 pairs with a route, 190 with none.** The 190 are exactly the pairs
 
 ### Comparison tests, property checks and CI (Albert)
 
-- **Brute-force checker against networkx.** A brute-force checker in <checker file> enumerates the routes between every pair of stops and compares the router's best route and costs with a networkx model of the same network: <N pairs> pairs, <result>. <!-- VERIFY(Albert) -->
-- **Property checks** that must always hold, whatever the input: <N properties> properties over <N generated networks> generated networks, <result>. <!-- VERIFY(Albert) -->
-- **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it: <fuzz result>. <!-- VERIFY(Albert) -->
+- **Brute-force checker against networkx.** A brute-force checker in **TODO(Albert): checker file** enumerates the routes between every pair of stops and compares the router's best route and costs with a networkx model of the same network: **TODO(Albert): number of pairs** pairs, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
+- **Property checks** that must always hold, whatever the input: **TODO(Albert): number of properties** properties over **TODO(Albert): number of generated networks** generated networks, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
+- **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it: **TODO(Albert): fuzzing result**. <!-- VERIFY(Albert) -->
 - **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest, builds everything with `make all` (so any warning fails CI) and runs `make test`. The badge at the top shows the status of `main`. <!-- VERIFY(Albert) -->
 
 ## Speed: C vs Python
 
-The same queries were run through the C engine and through <Python baseline>: <N queries> queries, C was <speed-up> faster. <!-- VERIFY(Albert) -->
+The same queries were run through the C engine and through **TODO(Albert): Python baseline**: **TODO(Albert): number of queries** queries, C was **TODO(Albert): speed-up** faster. <!-- VERIFY(Albert) -->
 
-<speed table> <!-- VERIFY(Albert) -->
+**TODO(Albert): speed table** <!-- VERIFY(Albert) -->
 
 ## Known limits
 
 - **lr3 is an island.** We have no walking links between stops, so the light rail can't connect to the buses, even where a stop is a short walk away. That's 190 of the 552 pairs.
 - **Straight-line distances.** `distance_m` is the haversine distance, which is shorter than the road a bus actually drives. Durations come from the collected times, so routing isn't affected, but distances are underestimates.
 - **Mirrored return directions.** Each line's return trip visits the same stops in reverse. Real routes sometimes use different stops each way.
+- **Line 19's frequency is estimated.** We used 20 minutes, so line 19's expected wait (10 minutes) is only as good as that estimate.
 - **No timetable or clock.** The wait is an average (half the time between vehicles), not "the next bus leaves at 14:05".
 - **Huge, hostile hubs are slow.** Every arrival at a stop relaxes every departure, so a stop with ~50,000 lines in and out would need ~2.5 × 10⁹ steps. The fix is a single "at stop, not on a vehicle" state per stop. It isn't needed at our scale.
 - **Alternatives depend on file order.** Forced searches go in file order and stop at 8 routes or 32 searches, so they're ranked good options, not a guaranteed k best.
@@ -373,9 +374,9 @@ Both of us worked with Claude Code. We treated it like a strong but junior teamm
 
 We tested the blocks on purpose:
 
-![ex2 edit blocked](Images/img_2.png)
+![ex2 edit blocked](docs/images/guardrail-ex2.png)
 
-![Makefile edit blocked](Images/img_3.png)
+![Makefile edit blocked](docs/images/guardrail-makefile.png)
 
 **We know where they stop working.** These rules are pattern matches, not a security boundary, and we found and logged these gaps:
 
