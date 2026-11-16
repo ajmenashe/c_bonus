@@ -1,0 +1,237 @@
+=== quick sort (mirror of ex2 bus_quick_sort) ===
+5 BusLine cells, sizeof(BusLine) = 36 bytes (0x24).
+Addresses are FAKE: base + index * sizeof(BusLine).
+Sort key: distance (get_value reads line->distance). The pivot is always the last cell of the slice.
+As in Ex2, `end` points AT the last element (not one past it).
+
+Memory before sorting:
+  [0] 0x1000 (+  0)  Dan      dist=  30 dur= 25 freq=10  <-- start
+  [1] 0x1024 (+ 36)  Alice    dist=  10 dur= 15 freq= 5
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  <-- end
+  end - start = 4 elements = 144 bytes
+Array: [Dan, Alice, Charlie, Eve, Bob]
+
+=== Call 1 (depth 1): bus_quick_sort(start = 0x1000 [0], end = 0x1090 [4]) ===
+  Slice: [0]..[4], 5 elements.
+  Check start >= end: 0x1000 >= 0x1090 is false, so partition(start, end) runs.
+  pivot = end = 0x1090 [4] "Bob" (distance 20)
+  boundary = start = 0x1000 [0]
+  [0] 0x1000 (+  0)  Dan      dist=  30 dur= 25 freq=10  unchecked  <-- start, boundary
+  [1] 0x1024 (+ 36)  Alice    dist=  10 dur= 15 freq= 5  unchecked
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+
+--- Step 1 (call 1, depth 1): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Dan      dist=  30 dur= 25 freq=10  unchecked  <-- start, boundary, cur
+  [1] 0x1024 (+ 36)  Alice    dist=  10 dur= 15 freq= 5  unchecked
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1000 -> [0] "Dan"
+    end      = 0x1090 -> [4] "Bob"
+    pivot    = 0x1090 -> [4] "Bob"
+    boundary = 0x1000 -> [0] "Dan"
+    cur      = 0x1000 -> [0] "Dan"
+  get_value(cur) < get_value(pivot): 30 < 20 (distance)  ->  false: only cur++
+
+--- Step 2 (call 1, depth 1): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Dan      dist=  30 dur= 25 freq=10  >= pivot   <-- start, boundary
+  [1] 0x1024 (+ 36)  Alice    dist=  10 dur= 15 freq= 5  unchecked  <-- cur
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1000 -> [0] "Dan"
+    end      = 0x1090 -> [4] "Bob"
+    pivot    = 0x1090 -> [4] "Bob"
+    boundary = 0x1000 -> [0] "Dan"
+    cur      = 0x1024 -> [1] "Alice"
+  get_value(cur) < get_value(pivot): 10 < 20 (distance)  ->  true: swap_lines(boundary, cur), then boundary++
+  SWAP: swap_lines(boundary = 0x1000, cur = 0x1024) exchanged all 36 bytes of the two cells.
+  The pointers did not move; the contents did:
+    0x1000 [0]: Dan     -> Alice
+    0x1024 [1]: Alice   -> Dan
+  boundary++ -> 0x1024 [1]
+  Memory after this step:
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  < pivot    <-- start, boundary
+  [1] 0x1024 (+ 36)  Dan      dist=  30 dur= 25 freq=10  >= pivot   <-- cur
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+  Array: [Alice 10, Dan 30, Charlie 40, Eve 50, Bob 20]
+
+--- Step 3 (call 1, depth 1): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  < pivot    <-- start
+  [1] 0x1024 (+ 36)  Dan      dist=  30 dur= 25 freq=10  >= pivot   <-- boundary
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked  <-- cur
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1000 -> [0] "Alice"
+    end      = 0x1090 -> [4] "Bob"
+    pivot    = 0x1090 -> [4] "Bob"
+    boundary = 0x1024 -> [1] "Dan"
+    cur      = 0x1048 -> [2] "Charlie"
+  get_value(cur) < get_value(pivot): 40 < 20 (distance)  ->  false: only cur++
+
+--- Step 4 (call 1, depth 1): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  < pivot    <-- start
+  [1] 0x1024 (+ 36)  Dan      dist=  30 dur= 25 freq=10  >= pivot   <-- boundary
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  >= pivot 
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked  <-- cur
+  [4] 0x1090 (+144)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1000 -> [0] "Alice"
+    end      = 0x1090 -> [4] "Bob"
+    pivot    = 0x1090 -> [4] "Bob"
+    boundary = 0x1024 -> [1] "Dan"
+    cur      = 0x106c -> [3] "Eve"
+  get_value(cur) < get_value(pivot): 50 < 20 (distance)  ->  false: only cur++
+
+  cur reached pivot (0x1090), so cur < pivot is false: the loop ends.
+  Final swap: swap_lines(boundary = 0x1024, pivot = 0x1090) moves the pivot's contents between the two regions.
+  The pointers did not move; the contents did:
+    0x1024 [1]: Dan     -> Bob
+    0x1090 [4]: Bob     -> Dan
+  Note: the pointer `pivot` still points at the slice's last cell; the pivot's VALUE moved.
+  Memory after the final swap:
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  < pivot    <-- start
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  pivot key  <-- boundary
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  >= pivot 
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  >= pivot 
+  [4] 0x1090 (+144)  Dan      dist=  30 dur= 25 freq=10  >= pivot   <-- end, pivot
+  Array: [Alice 10, Bob 20, Charlie 40, Eve 50, Dan 30]
+  partition returns p = boundary = 0x1024 [1].
+  [1] "Bob" is now in its final place.
+  Check p > start: 0x1024 > 0x1000 is true, so the left call runs: bus_quick_sort(start = 0x1000, p - 1 = 0x1000).
+
+=== Call 2 (depth 2): bus_quick_sort(start = 0x1000 [0], end = 0x1000 [0]) ===
+  Slice: [0]..[0], 1 element.
+  Check start >= end: 0x1000 >= 0x1000 is true: one element, already in place. Return.
+  [0] "Alice" is in its final place.
+
+  [back in call 1, depth 1] Right call, always made: bus_quick_sort(p + 1 = 0x1048 [2], end = 0x1090 [4]).
+
+=== Call 3 (depth 2): bus_quick_sort(start = 0x1048 [2], end = 0x1090 [4]) ===
+  Slice: [2]..[4], 3 elements.
+  Check start >= end: 0x1048 >= 0x1090 is false, so partition(start, end) runs.
+  pivot = end = 0x1090 [4] "Dan" (distance 30)
+  boundary = start = 0x1048 [2]
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked  <-- start, boundary
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Dan      dist=  30 dur= 25 freq=10  pivot key  <-- end, pivot
+
+--- Step 5 (call 3, depth 2): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  unchecked  <-- start, boundary, cur
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked
+  [4] 0x1090 (+144)  Dan      dist=  30 dur= 25 freq=10  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1048 -> [2] "Charlie"
+    end      = 0x1090 -> [4] "Dan"
+    pivot    = 0x1090 -> [4] "Dan"
+    boundary = 0x1048 -> [2] "Charlie"
+    cur      = 0x1048 -> [2] "Charlie"
+  get_value(cur) < get_value(pivot): 40 < 30 (distance)  ->  false: only cur++
+
+--- Step 6 (call 3, depth 2): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Charlie  dist=  40 dur= 35 freq=20  >= pivot   <-- start, boundary
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked  <-- cur
+  [4] 0x1090 (+144)  Dan      dist=  30 dur= 25 freq=10  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x1048 -> [2] "Charlie"
+    end      = 0x1090 -> [4] "Dan"
+    pivot    = 0x1090 -> [4] "Dan"
+    boundary = 0x1048 -> [2] "Charlie"
+    cur      = 0x106c -> [3] "Eve"
+  get_value(cur) < get_value(pivot): 50 < 30 (distance)  ->  false: only cur++
+
+  cur reached pivot (0x1090), so cur < pivot is false: the loop ends.
+  Final swap: swap_lines(boundary = 0x1048, pivot = 0x1090) moves the pivot's contents between the two regions.
+  The pointers did not move; the contents did:
+    0x1048 [2]: Charlie -> Dan
+    0x1090 [4]: Dan     -> Charlie
+  Note: the pointer `pivot` still points at the slice's last cell; the pivot's VALUE moved.
+  Memory after the final swap:
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  30 dur= 25 freq=10  pivot key  <-- start, boundary
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  >= pivot 
+  [4] 0x1090 (+144)  Charlie  dist=  40 dur= 35 freq=20  >= pivot   <-- end, pivot
+  Array: [Alice 10, Bob 20, Dan 30, Eve 50, Charlie 40]
+  partition returns p = boundary = 0x1048 [2].
+  [2] "Dan" is now in its final place.
+  Check p > start: 0x1048 > 0x1048 is false (p == start), so there is NO left call:
+  p - 1 would point before this slice.
+
+  [back in call 3, depth 2] Right call, always made: bus_quick_sort(p + 1 = 0x106c [3], end = 0x1090 [4]).
+
+=== Call 4 (depth 3): bus_quick_sort(start = 0x106c [3], end = 0x1090 [4]) ===
+  Slice: [3]..[4], 2 elements.
+  Check start >= end: 0x106c >= 0x1090 is false, so partition(start, end) runs.
+  pivot = end = 0x1090 [4] "Charlie" (distance 40)
+  boundary = start = 0x106c [3]
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  30 dur= 25 freq=10  (outside) [final]
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked  <-- start, boundary
+  [4] 0x1090 (+144)  Charlie  dist=  40 dur= 35 freq=20  pivot key  <-- end, pivot
+
+--- Step 7 (call 4, depth 3): compare cur with the pivot ---
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  30 dur= 25 freq=10  (outside) [final]
+  [3] 0x106c (+108)  Eve      dist=  50 dur= 45 freq=15  unchecked  <-- start, boundary, cur
+  [4] 0x1090 (+144)  Charlie  dist=  40 dur= 35 freq=20  pivot key  <-- end, pivot
+  Pointers:
+    start    = 0x106c -> [3] "Eve"
+    end      = 0x1090 -> [4] "Charlie"
+    pivot    = 0x1090 -> [4] "Charlie"
+    boundary = 0x106c -> [3] "Eve"
+    cur      = 0x106c -> [3] "Eve"
+  get_value(cur) < get_value(pivot): 50 < 40 (distance)  ->  false: only cur++
+
+  cur reached pivot (0x1090), so cur < pivot is false: the loop ends.
+  Final swap: swap_lines(boundary = 0x106c, pivot = 0x1090) moves the pivot's contents between the two regions.
+  The pointers did not move; the contents did:
+    0x106c [3]: Eve     -> Charlie
+    0x1090 [4]: Charlie -> Eve
+  Note: the pointer `pivot` still points at the slice's last cell; the pivot's VALUE moved.
+  Memory after the final swap:
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5  (outside) [final]
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8  (outside) [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  30 dur= 25 freq=10  (outside) [final]
+  [3] 0x106c (+108)  Charlie  dist=  40 dur= 35 freq=20  pivot key  <-- start, boundary
+  [4] 0x1090 (+144)  Eve      dist=  50 dur= 45 freq=15  >= pivot   <-- end, pivot
+  Array: [Alice 10, Bob 20, Dan 30, Charlie 40, Eve 50]
+  partition returns p = boundary = 0x106c [3].
+  [3] "Charlie" is now in its final place.
+  Check p > start: 0x106c > 0x106c is false (p == start), so there is NO left call:
+  p - 1 would point before this slice.
+
+  [back in call 4, depth 3] Right call, always made: bus_quick_sort(p + 1 = 0x1090 [4], end = 0x1090 [4]).
+
+=== Call 5 (depth 4): bus_quick_sort(start = 0x1090 [4], end = 0x1090 [4]) ===
+  Slice: [4]..[4], 1 element.
+  Check start >= end: 0x1090 >= 0x1090 is true: one element, already in place. Return.
+  [4] "Eve" is in its final place.
+
+  All calls have returned: the sort ends.
+
+=== Final array ===
+  [0] 0x1000 (+  0)  Alice    dist=  10 dur= 15 freq= 5 [final]  <-- start
+  [1] 0x1024 (+ 36)  Bob      dist=  20 dur= 20 freq= 8 [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  30 dur= 25 freq=10 [final]
+  [3] 0x106c (+108)  Charlie  dist=  40 dur= 35 freq=20 [final]
+  [4] 0x1090 (+144)  Eve      dist=  50 dur= 45 freq=15 [final]  <-- end
+[Alice 10, Bob 20, Dan 30, Charlie 40, Eve 50]
+Comparisons: 7, swaps: 4 (of which with itself: 0), calls: 5, deepest call: depth 4
