@@ -8,8 +8,8 @@ CFLAGS = -Wall -Wextra -Werror -std=c99
 EX2_DIR   := ../ex2
 BUILD_DIR := ../build/visualizer
 
-SRCS := viz_main.c viz_sorts.c viz_render.c
-HDRS := viz_events.h viz_sorts.h viz_render.h $(EX2_DIR)/sort_bus_lines.h
+SRCS := viz_main.c viz_sorts.c viz_render.c viz_input.c
+HDRS := viz_events.h viz_sorts.h viz_render.h viz_input.h $(EX2_DIR)/sort_bus_lines.h
 
 .PHONY: all clean
 
