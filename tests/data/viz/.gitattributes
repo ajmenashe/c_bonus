@@ -1,0 +1,2 @@
+# Test inputs whose exact bytes matter (CRLF, NUL): never convert line endings.
+* -text
