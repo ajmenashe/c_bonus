@@ -52,7 +52,7 @@ flowchart LR
 | `data/` | Network input from Google Maps and the generated `stops.csv` / `segments.csv` | Avi |
 | `tests/`, `fuzz/`, `.github/workflows/` | Comparison tests, fuzzing, CI | Albert |
 | `docs/plans/` | The approved plan for every major piece of work | shared |
-| `CONTRACT.md` | The interfaces between our parts (draft, pending Albert's sign-off) | shared |
+| `CONTRACT.md` | The interfaces between our parts (Part A agreed; Part C draft, pending Albert's sign-off) | shared |
 | `AI_LOG.md` | One row per AI session, including what the agent got wrong | shared |
 
 ## Quick start
@@ -138,7 +138,7 @@ We checked the binding against the original program: `binding/demo.py` printed t
 - **Ex2's own behaviour, documented.** Names sort by bytes (`"10" < "9" < "B" < "a"`) and `is_equal` doesn't notice changed numbers. `ex2/` is frozen, so these tests describe it rather than fix it.
 - **A missing `libbus.so`** raises `ImportError` telling you to run `make binding`.
 
-The plan is in `docs/plans/a14-tests.md`.
+The plan is in `docs/plans/a14-tests.md`. The A.15 code review (old Ex2 code vs new code, with the security findings) is in `docs/part-a/a15-review.md`, and the A.17 walkthrough of every Part A file with the test results is in `docs/part-a/a17-files-and-tests.md`.
 
 ### Warm-up: Fibonacci through ctypes
 
@@ -435,7 +435,8 @@ Both of us worked with Claude Code. We treated it like a strong but junior teamm
 | Never edit Ex2 | `deny: Edit(/ex2/**)` |
 | Never edit the shared top-level `Makefile` | `deny: Edit(/Makefile)` |
 | No force-push | `deny` on `git push --force` / `-f` variants |
-| No deleting, installing or `sudo` | `deny: rm`, `pip install`, `npm install`, `sudo` |
+| No deleting, `npm install` or `sudo` | `deny: rm`, `npm install`, `sudo` |
+| `pip install` only after approval | `ask: pip install`, `pip3 install`, `python -m pip install`, `python3 -m pip install` |
 | Push only after approval | `ask: git push` |
 | No unattended mode | auto mode and bypass-permissions mode disabled |
 
