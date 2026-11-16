@@ -1,6 +1,6 @@
 # CampusRoute
 
-**TODO(Albert): CI badge** <!-- VERIFY(Albert) -->
+**CI:** GitHub Actions builds all C code with `-Wall -Wextra -Werror` and runs every test on each push and pull request. `main` is green ([latest run](https://github.com/ajmenashe/c_bonus/actions/runs/43951422393), 16 Nov 2026).
 
 **A journey planner for getting between Hebrew University's campuses by bus, built in C on top of the bus-line sorting code from Ex2.**
 
@@ -73,12 +73,15 @@ Every C file builds with **`-Wall -Wextra -Werror -std=c99`**. One warning fails
 | Target | What it does |
 |---|---|
 | `make all` | Builds everything: Ex2's `build/sort_lines`, `binding/libbus.so`, `build/router/librouter.so`, the router test binaries and the visualizer |
-| `make test` | Runs `pytest` over `tests/` (Albert's suite) |
+| `make test` | Runs `pytest` over `tests/`: the Part A binding tests and the Part B visualizer tests |
 | `make demo` | Placeholder for now. Use `router-demo` or `viz-demo` |
 | `make clean` | Removes `build/` and `binding/libbus.so` |
 | `make binding` | Builds only `binding/libbus.so` (Part A) |
 | `make visualizer` | Builds `build/visualizer/visualize` (Part B) |
 | `make viz-demo` | Runs the bubble-sort visualizer with deterministic addresses (`--fake-base 0x1000`) |
+| `make viz-demo-quick` | Runs the quick-sort visualizer by distance on B.6's example array, with the same fake addresses |
+| `make viz-test` | Runs the visualizer's two C tests, then its pytest files |
+| `make viz-asan-test` | Runs the visualizer's C tests and the visualizer itself on every input file under AddressSanitizer and UBSan, with every report fatal |
 | `make data` | Regenerates `data/stops.csv` and `data/segments.csv` from `data/input/` and prints the Ex2 validation report |
 | `make router-lib` | Builds `build/router/librouter.so` |
 | `make router-test` | Runs `test_heap`, `test_graph`, `test_dijkstra` and `test_router_api` |
@@ -124,6 +127,19 @@ How it works:
 
 We checked the binding against the original program: `binding/demo.py` printed the same order as `build/sort_lines` for every sort mode, line for line.
 
+### Tests (A.14)
+
+`tests/test_bus_module.py` has **217 tests**, all passing in CI (`make test`):
+
+- **Same order as the original program.** For every mode (`name`, `distance`, `duration`, `frequency`) the binding's output equals `build/sort_lines` exactly, on 9 inputs: fixed, seeded random, equal keys, duplicate names, sorted and reversed.
+- **Nothing lost.** Every result is sorted (by Ex2's C checker and by a separate Python check) and is a permutation of the input on all four fields. That check compares whole tuples, because Ex2's `is_equal` only compares names.
+- **The contract's promises.** The input is never changed; 0, 1 and 2 lines work in every function; `partition`'s pivot index is right; 10,000 already-sorted lines (quicksort's deepest recursion) sort, and 10,001 raise `ValueError`.
+- **Every input check at its exact boundary, through all 5 functions.** Names of 20 bytes pass and 21 fail (also with 2-byte UTF-8 characters), as do `INT_MAX` / `INT_MAX + 1` and `INT_MIN` / `INT_MIN - 1`; NULs, `bool`, `float`, wrong tuple shapes and bad keys are rejected.
+- **Ex2's own behaviour, documented.** Names sort by bytes (`"10" < "9" < "B" < "a"`) and `is_equal` doesn't notice changed numbers. `ex2/` is frozen, so these tests describe it rather than fix it.
+- **A missing `libbus.so`** raises `ImportError` telling you to run `make binding`.
+
+The plan is in `docs/plans/a14-tests.md`.
+
 ### Warm-up: Fibonacci through ctypes
 
 Before the binding we did the course's Fibonacci warm-up, in `fib/`. `fib/fib_module.py` loads `libfib.so` and exposes `fib(n)`. It checks its input in Python before calling C: `TypeError` for non-`int` and `bool`, `ValueError` for `n < 0` and `n > 46`, because `fib(47)` overflows a C `int` and `ctypes` would quietly keep only the low 32 bits. The course-provided `fib.c` and `fib.h` are unchanged. `fib/test_fib.py`: 19 passed in WSL.
@@ -140,9 +156,46 @@ make viz-demo
 - **It mirrors Ex2, it doesn't hook it.** `swap_lines` is `static` in `ex2/`, so the visualizer re-implements the sorts line for line and sends an event for every step. The bubble-sort mirror (`visualizer/viz_sorts.c`) keeps Ex2's loop and its `last` and `cur` pointers.
 - **`--fake-base ADDR`** shows `base + index * sizeof(BusLine)` instead of real heap addresses, so the output is the same on every run and can be used in tests and docs. **`--no-color`** and the `NO_COLOR` variable turn colours off, and colours are only used on a terminal.
 - **B.1–B.3** are written up in `docs/part-b/` (pointers in bubble sort, memory layout, a manual simulation), each with the prompt, the answer, and what was wrong when we checked it against the real code.
-- **B.4–B.8:** the quick-sort mirror (with Ex2's `pivot` and `boundary` pointers), the input menu and the full CLI (`visualize quick <distance|duration|frequency>`, `--file`) are finished. <!-- VERIFY(Albert) --> The C tests show that the mirror's final arrays are byte-identical to Ex2's `bus_bubble_sort` and `bus_quick_sort` on **TODO(Albert): number of cases**, and that at every partition step the mirror's pivot matches Ex2's real `partition()`. <!-- VERIFY(Albert) --> The address tests check that every displayed pointer equals `start + index * sizeof(BusLine)`. <!-- VERIFY(Albert) --> They pass under AddressSanitizer and UBSan. <!-- VERIFY(Albert) -->
+- **B.5–B.6** map quick sort's pointers (`start`, `end`, `pivot`, `boundary`, `cur`, `p`) to memory and trace one run by hand, in `docs/part-b/b5-quicksort-mapping.md` and `b6-quicksort-trace.md`.
+- **B.7** adds the quick-sort mirror (`viz_partition`, `viz_quick_sort`, with Ex2's `pivot` and `boundary` pointers and the recursion), user input in Ex2's format (at most 20 lines, from a file, stdin or an interactive menu) and the full command line:
 
-**TODO(Albert): viz-demo screenshot** <!-- VERIFY(Albert) -->
+  ```
+  visualize [bubble | quick <distance|duration|frequency>]
+            [--file PATH | --file -] [--fake-base ADDR] [--no-color]
+  ```
+
+  With no sort given, the menu starts. `make viz-demo-quick` runs B.6's example.
+- **B.8** tests that the visualizer shows exactly what Ex2 does (`docs/part-b/b8-tests.md`):
+  - The mirrors' final arrays equal Ex2's `bus_bubble_sort` and `bus_quick_sort` on **440 runs** (110 input arrays × bubble sort and quick sort by 3 keys), and Ex2's own `is_sorted_by_*` and `is_equal` accept them.
+  - At **8,454** partition steps the mirror's pivot and slice equal the real `partition()` on the same slice.
+  - **42,388** comparisons match the real code step by step, in the same order with the same keys. The test build compiles `ex2/sort_bus_lines.c` unchanged, with two macros that report each `strcmp` and key read.
+  - **3,923,042** displayed pointer values are checked against `start + index * sizeof(BusLine)` and the sorts' rules (22,406,206 checks, 0 failures).
+  - The demos match their golden output, 15 bad input files and 11 bad argument lists give the right error, and the final order equals `build/sort_lines` for 9 input files × 4 sorts.
+  - Everything passes under AddressSanitizer and UBSan, including 204 runs of the visualizer itself.
+  - **The tests can fail:** five bugs planted in scratch copies (such as `<` → `<=` in the partition, or a line reader writing past its buffer) were each caught.
+
+`make viz-demo`, first comparison (from `tests/golden/viz_bubble_demo.txt`, which the tests check on every run):
+
+```text
+--- Step 1 (pass 1): compare ---
+  [0] 0x1000 (+  0)  Dan      dist=  12 dur= 15 freq= 5  <-- start, cur
+  [1] 0x1024 (+ 36)  Alice    dist=   7 dur= 12 freq= 3  <-- cur + 1
+  [2] 0x1048 (+ 72)  Charlie  dist=  20 dur= 23 freq= 8  <-- end, last
+  Pointers:
+    start   = 0x1000 -> [0] "Dan"
+    end     = 0x1048 -> [2] "Charlie"
+    last    = 0x1048 -> [2] "Charlie"
+    cur     = 0x1000 -> [0] "Dan"
+    cur + 1 = 0x1024 -> [1] "Alice"
+  cur + 1 is 1 element = 36 bytes after cur.
+  strcmp(cur->name, (cur + 1)->name) = strcmp("Dan", "Alice") > 0  ->  SWAP
+  SWAP: swap_lines(0x1000, 0x1024) exchanged all 36 bytes of the two cells.
+  The pointers did not move; the contents did:
+    0x1000 [0]: Dan     -> Alice
+    0x1024 [1]: Alice   -> Dan
+```
+
+**TODO(Albert): viz-demo screenshot** (to add next to the text above)
 
 ## Part C: CampusRoute
 
@@ -331,12 +384,26 @@ Result: **362 pairs with a route, 190 with none.** The 190 are exactly the pairs
 
 **Mutation check.** We switched off each alternative filter in a scratch copy of `dijkstra.c`. Each time, the tests failed (Graph G or H and the real-data checks), so they really test the filters.
 
+### Part A and Part B tests (Albert)
+
+From the CI log of 16 Nov 2026 (`ubuntu-latest`, Python 3.12):
+
+| Suite | Run by | Result |
+|---|---|---|
+| `tests/test_bus_module.py` (A.14) | `make test` | **217 passed** |
+| `tests/test_visualizer_*.py` (B.8) | `make test` | **134 passed** |
+| `test_viz_mirror` (B.8) | `make viz-asan-test` | **155,805 checks, 0 failures** |
+| `test_viz_addresses` (B.8) | `make viz-asan-test` | **22,406,206 checks, 0 failures** |
+| `viz_asan_cli.sh` (B.8) | `make viz-asan-test` | **204 runs, 0 failures** |
+
+The three `viz-asan-test` suites run under AddressSanitizer and UBSan, with every report fatal.
+
 ### Comparison tests, property checks and CI (Albert)
 
 - **Brute-force checker against networkx.** A brute-force checker in **TODO(Albert): checker file** enumerates the routes between every pair of stops and compares the router's best route and costs with a networkx model of the same network: **TODO(Albert): number of pairs** pairs, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
 - **Property checks** that must always hold, whatever the input: **TODO(Albert): number of properties** properties over **TODO(Albert): number of generated networks** generated networks, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
 - **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it: **TODO(Albert): fuzzing result**. <!-- VERIFY(Albert) -->
-- **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest, builds everything with `make all` (so any warning fails CI) and runs `make test`. The badge at the top shows the status of `main`. <!-- VERIFY(Albert) -->
+- **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest, builds everything with `make all` (so any warning fails CI), runs `make test`, then runs `make viz-asan-test`.
 
 ## Speed: C vs Python
 
@@ -389,7 +456,7 @@ That's why `CLAUDE.md` also states every rule in writing, and why a person check
 
 ### Process: plan → review → verify
 
-1. **Plan first.** Every major piece started with a plan in plan mode. A person read it and approved or corrected it, and it was saved in `docs/plans/` (`binding`, `heap`, `graph`, `dijkstra`, `router-api`, `build-data`, `part-b-visualizer`, `makefile-modules`, `readme`).
+1. **Plan first.** Every major piece started with a plan in plan mode. A person read it and approved or corrected it, and it was saved in `docs/plans/` (`binding`, `a14-tests`, `heap`, `graph`, `dijkstra`, `router-api`, `build-data`, `part-b-visualizer`, `b7-quicksort-visualizer`, `b8-visualizer-tests`, `makefile-modules`, `readme`).
 2. **Fresh reviewer sessions.** After each piece was written, a new Claude Code session with none of the author's context reviewed the diff for bugs, memory errors, overflow and security problems.
 3. **Verify by running.** No claim of "tests pass" without the command and its output. `AI_LOG.md` records the exact commands and counts.
 4. **Log everything.** `AI_LOG.md` has a row per session, with columns for *what was wrong* and *how we caught it*.
