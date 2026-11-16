@@ -66,6 +66,48 @@ int test_cost_limit (void)
     return g_cost_limit;
 }
 
+/* Alternatives dijkstra_routes dropped since the last drops_clear(): a copy
+ * of each route (plain malloc, so g_outstanding isn't affected). */
+#define MAX_DROPS DIJKSTRA_MAX_SEARCHES
+typedef struct Dropped
+{
+    Route r;
+    int reason;
+} Dropped;
+static Dropped g_drops[MAX_DROPS];
+static int g_n_drops = 0;
+static int g_drops_overflow = 0;
+
+void test_dropped (const Route *r, int reason)
+{
+    if (g_n_drops == MAX_DROPS)
+    {
+        g_drops_overflow = 1;
+        return;
+    }
+    Dropped *d = &g_drops[g_n_drops++];
+    d->r = *r;
+    d->reason = reason;
+    d->r.edges = malloc ((size_t) (r->n_edges > 0 ? r->n_edges : 1) * sizeof (int));
+    if (d->r.edges == NULL)
+    {
+        g_drops_overflow = 1;
+        g_n_drops--;
+        return;
+    }
+    memcpy (d->r.edges, r->edges, (size_t) r->n_edges * sizeof (int));
+}
+
+static void drops_clear (void)
+{
+    for (int i = 0; i < g_n_drops; i++)
+    {
+        free (g_drops[i].r.edges);
+    }
+    g_n_drops = 0;
+    g_drops_overflow = 0;
+}
+
 /* ---------- small graphs ---------- */
 
 static const char *g_case_dir;
@@ -212,6 +254,24 @@ static int route_valid (const Graph *g, const Route *r, int from, int to,
     return at == to && r->ride_s == ride && r->wait_s == wait
            && r->transfers == transfers && r->travel_s == ride + wait
            && r->cost_s == ride + wait + penalty * transfers;
+}
+
+/* Independent of dijkstra.c's revisits(): 1 if the stops from, edge[0].to,
+ * edge[1].to, ... contain one twice. O(n^2), fine for tests. */
+static int route_revisits (const Graph *g, const Route *r, int from)
+{
+    for (int i = -1; i < r->n_edges; i++)
+    {
+        int a = i < 0 ? from : graph_edge (g, r->edges[i])->to;
+        for (int j = i + 1; j < r->n_edges; j++)
+        {
+            if (graph_edge (g, r->edges[j])->to == a)
+            {
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 /* ---------- hand-calculated graphs ---------- */
@@ -576,6 +636,88 @@ static void test_graph_f (int n_dead, int expect_count)
     graph_free (g);
 }
 
+/* Graph G (revisit rule), freq 1 (wait 30), P = 300. Edges: 0 a 0->3 100 s;
+ * 1 b dir 0 0->1, 2 b dir 1 1->0, 100 s each; 3 c 0->2, 4 c 2->3, 100 s each.
+ * Best a 130. Forced b: out to 1 and back to 0, then a: 130 + 430 + 430 =
+ * 990 (within best + 1800, but stop 0 twice): dropped. Forced c 230. */
+static const char GRAPH_G[] =
+    "a,0,0,3,100,100,1\n"
+    "b,0,0,1,100,100,1\n"
+    "b,1,1,0,100,100,1\n"
+    "c,0,0,2,100,100,1\n"
+    "c,0,2,3,100,100,1\n";
+
+static void test_graph_g (void)
+{
+    Graph *g = load_case ("g", 4, GRAPH_G);
+    CHECK (g != NULL);
+    if (g == NULL)
+    {
+        return;
+    }
+    RouteList l;
+    drops_clear ();
+    CHECK (dijkstra_routes (g, 0, 3, P_DEFAULT, &l) == DIJKSTRA_OK);
+    CHECK (l.count == 2);
+    if (l.count == 2)
+    {
+        CHECK (route_is (&l.routes[0], 130, 130, 100, 30, 0, 1,
+                         (const int[]) { 0 }));
+        CHECK (route_is (&l.routes[1], 230, 230, 200, 30, 0, 2,
+                         (const int[]) { 3, 4 }));
+    }
+    CHECK (g_n_drops == 1);
+    if (g_n_drops == 1)
+    {
+        CHECK (g_drops[0].reason == DIJKSTRA_DROP_REVISIT);
+        CHECK (route_is (&g_drops[0].r, 990, 390, 300, 90, 2, 3,
+                         (const int[]) { 1, 2, 0 }));
+    }
+    drops_clear ();
+    route_list_free (&l);
+    CHECK (g_outstanding == 0);
+    graph_free (g);
+}
+
+/* Graph H (cost rule), freq 1: x 0->1 100 s (130, best), y 1900 s (1930 =
+ * best + 1800, kept), z 1901 s (1931, dropped). */
+static const char GRAPH_H[] =
+    "x,0,0,1,100,100,1\n"
+    "y,0,0,1,100,1900,1\n"
+    "z,0,0,1,100,1901,1\n";
+
+static void test_graph_h (void)
+{
+    Graph *g = load_case ("h", 2, GRAPH_H);
+    CHECK (g != NULL);
+    if (g == NULL)
+    {
+        return;
+    }
+    RouteList l;
+    drops_clear ();
+    CHECK (dijkstra_routes (g, 0, 1, P_DEFAULT, &l) == DIJKSTRA_OK);
+    CHECK (l.count == 2);
+    if (l.count == 2)
+    {
+        CHECK (route_is (&l.routes[0], 130, 130, 100, 30, 0, 1,
+                         (const int[]) { 0 }));
+        CHECK (route_is (&l.routes[1], 1930, 1930, 1900, 30, 0, 1,
+                         (const int[]) { 1 }));
+    }
+    CHECK (g_n_drops == 1);
+    if (g_n_drops == 1)
+    {
+        CHECK (g_drops[0].reason == DIJKSTRA_DROP_COST);
+        CHECK (route_is (&g_drops[0].r, 1931, 1931, 1901, 30, 0, 1,
+                         (const int[]) { 2 }));
+    }
+    drops_clear ();
+    route_list_free (&l);
+    CHECK (g_outstanding == 0);
+    graph_free (g);
+}
+
 /* ---------- real data vs Bellman-Ford ---------- */
 
 /* Bellman-Ford over the same state model, written without dijkstra.c's
@@ -755,7 +897,9 @@ static void test_real_data (const char *stops_path, const char *segs_path)
             Route r;
             RouteList l;
             DijkstraStatus st = dijkstra_route (g, from, to, P, &r);
+            drops_clear ();
             DijkstraStatus sl = dijkstra_routes (g, from, to, P, &l);
+            CHECK (!g_drops_overflow);
             if (bf < 0)
             {
                 no_path++;
@@ -787,6 +931,11 @@ static void test_real_data (const char *stops_path, const char *segs_path)
                 if (i > 0)
                 {
                     CHECK (l.routes[i - 1].cost_s <= ri->cost_s);
+                    /* Kept alternatives: no stop twice, within best + 30 min. */
+                    CHECK (!route_revisits (g, ri, from));
+                    CHECK ((long long) ri->cost_s
+                           <= (long long) l.routes[0].cost_s
+                              + DIJKSTRA_MAX_EXTRA_COST);
                 }
                 for (int j = 0; j < i; j++)
                 {
@@ -811,9 +960,48 @@ static void test_real_data (const char *stops_path, const char *segs_path)
                                        to));
                 }
             }
-            /* Every searched line that can reach to starts some route: the
-             * first DIJKSTRA_MAX_SEARCHES - 1 lines, unless the routes ran
-             * out first. */
+            /* Each dropped alternative is valid, optimal for its first line,
+             * and really breaks the rule it was dropped for (revisit is
+             * checked first, so a COST drop doesn't revisit). */
+            for (int d = 0; d < g_n_drops; d++)
+            {
+                const Route *dr = &g_drops[d].r;
+                CHECK (route_valid (g, dr, from, to, P));
+                if (!route_valid (g, dr, from, to, P))
+                {
+                    continue;
+                }
+                int li = -1;
+                for (int j = 0; j < n_lines; j++)
+                {
+                    if (strcmp (lines[j],
+                                graph_edge (g, dr->edges[0])->line.name) == 0)
+                    {
+                        li = j;
+                    }
+                }
+                CHECK (li >= 0);
+                if (li >= 0)
+                {
+                    CHECK (dr->cost_s
+                           == best_at (g, by_line + (size_t) li * (ne + 1), to));
+                }
+                if (g_drops[d].reason == DIJKSTRA_DROP_REVISIT)
+                {
+                    CHECK (route_revisits (g, dr, from));
+                }
+                else
+                {
+                    CHECK (g_drops[d].reason == DIJKSTRA_DROP_COST);
+                    CHECK (!route_revisits (g, dr, from));
+                    CHECK ((long long) dr->cost_s
+                           > (long long) l.routes[0].cost_s
+                             + DIJKSTRA_MAX_EXTRA_COST);
+                }
+            }
+            /* Every searched line that can reach to starts a kept route or a
+             * dropped one: the first DIJKSTRA_MAX_SEARCHES - 1 lines, unless
+             * the routes ran out first. */
             for (int j = 0; j < n_lines && j < DIJKSTRA_MAX_SEARCHES - 1
                             && l.count < DIJKSTRA_MAX_ROUTES; j++)
             {
@@ -827,12 +1015,24 @@ static void test_real_data (const char *stops_path, const char *segs_path)
                     has = strcmp (graph_edge (g, l.routes[i].edges[0])
                                       ->line.name, lines[j]) == 0;
                 }
+                for (int d = 0; d < g_n_drops && !has; d++)
+                {
+                    has = strcmp (graph_edge (g, g_drops[d].r.edges[0])
+                                      ->line.name, lines[j]) == 0;
+                }
+                if (has)
+                {
+                    continue;
+                }
                 CHECK (has);
+                fprintf (stderr, "  pair %d -> %d: line %s missing\n", from,
+                         to, lines[j]);
             }
             route_free (&r);
             route_list_free (&l);
         }
     }
+    drops_clear ();
     /* Per pair, NO_PATH matched the BFS above; here every pair is counted. */
     CHECK (found + no_path == n * (n - 1));
     CHECK (g_outstanding == 0);
@@ -863,7 +1063,10 @@ int main (int argc, char **argv)
     test_graph_e ();
     test_graph_f (29, 2);   /* 32nd search is forced y */
     test_graph_f (30, 1);   /* y would be the 33rd */
+    test_graph_g ();
+    test_graph_h ();
     test_real_data (argv[1], argv[2]);
+    drops_clear ();
     printf ("test_dijkstra: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

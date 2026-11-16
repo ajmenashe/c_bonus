@@ -79,6 +79,19 @@ searched, so the dedup is O(out-degree × 32), not O(out-degree²).
 Every route starts with some line leaving `from`, so the best route's cost equals the
 cheapest forced search: no alternative is cheaper than the best.
 
+**Filters** (added 2026-11-16, Avi's request after the router-api demo showed a line-7
+route riding out and back before the real trip). After the duplicate check, an alternative
+is dropped if:
+- **it backtracks:** its stops (`from`, then each edge's `to`) include one twice. Checked
+  in O(route length) with a per-stop `seen` array allocated once in `search_init`.
+- **it is much slower:** `cost_s > best.cost_s + DIJKSTRA_MAX_EXTRA_COST` (1800 s =
+  30 min; exactly +1800 is kept). Compared in `long long`.
+
+Only alternatives are filtered: the best route is always returned, even if it revisits a stop
+(Graph D 0→4). A dropped route doesn't count toward the 8 routes; its search counts toward
+the 32. In the test build each drop is reported through the `test_dropped (route, reason)`
+hook (`DIJKSTRA_DROP_REVISIT` checked first, then `DIJKSTRA_DROP_COST`).
+
 **Ranking.** With 2+ routes: build a `BusLine` array (`duration` = `cost_s`, `distance` =
 index into the routes, `name` = `"r<index>"`), call `bus_quick_sort (keys, keys + k - 1,
 DURATION)` (Ex2's `end` points **at** the last element), then reorder the routes by
@@ -174,6 +187,14 @@ forced `l0`..`l6` fill 8 routes; ranked [l9, l6, l5, l4, l3, l2, l1, l0] (130, 4
 **Graph F** (32-search cap): N dead-end lines 0→2, then `x` 0→1 100 s and `y` 0→1 200 s, freq 1.
 N = 29: forced `y` is the 32nd search → [x 130, y 230]. N = 30: `y` would be the 33rd → [x].
 
+**Graph G** (revisit filter, freq 1, P=300): `a` 0→3 100 s; `b` dir 0 0→1 and dir 1 1→0,
+100 s each; `c` 0→2→3, 100 s per segment. Best a 130; forced b = b, b back, a: cost 990
+(within best + 1800, but stop 0 twice) → dropped with `DIJKSTRA_DROP_REVISIT`; forced c 230.
+Result [a 130, c 230].
+
+**Graph H** (cost filter): `x` 0→1 100 s (130), `y` 1900 s (1930 = best + 1800, kept),
+`z` 1901 s (1931) → dropped with `DIJKSTRA_DROP_COST`. Result [x, y].
+
 **Arguments**: `from == to` (OK, empty, cost 0), stop -1 and N, penalty -1 and 3601,
 NULL graph/out → exact status, `*out` zeroed.
 
@@ -194,7 +215,10 @@ For each pair:
 - Bellman-Ford is also run once per line L leaving `from`, with the first boarding restricted
   to L (no cap on the number of lines). Each route's `cost_s` equals that optimum for its own
   first line, and every line L among the first `DIJKSTRA_MAX_SEARCHES − 1` with a reachable
-  optimum is the first line of some route (unless 8 routes were already kept).
+  optimum is the first line of some kept or dropped route (unless 8 routes were already kept).
+- Kept alternatives never revisit a stop and cost at most best + 1800. Each dropped route
+  (from the `test_dropped` hook) is valid, equals Bellman-Ford's optimum for its first line,
+  and breaks the rule it was dropped for (the test's own O(n²) revisit check).
 
 On the 2026-11-15 data (24 stops) this gives 362 pairs with a route and 190 `NO_PATH` (lr3,
 stops 19–23, connects only to itself); the test prints the counts but doesn't depend on them.

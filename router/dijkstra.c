@@ -22,11 +22,16 @@
 void *test_malloc (size_t size);
 void test_free (void *ptr);
 int test_cost_limit (void);
+void test_dropped (const Route *r, int reason);
 #define malloc test_malloc
 #define free   test_free
 #define COST_LIMIT (test_cost_limit ())
+#define DROPPED(r, reason) test_dropped ((r), (reason))
 #else
 #define COST_LIMIT INT_MAX
+#define DROPPED(r, reason) ((void) 0)
+#define DIJKSTRA_DROP_REVISIT 1
+#define DIJKSTRA_DROP_COST    2
 #endif
 
 #define WAIT_PER_FREQ_MIN 30   /* expected wait = half the headway, in seconds */
@@ -39,6 +44,7 @@ typedef struct Search
     const char *first_line;  /* NULL, or the only line the first boarding may use */
     int *dist;              /* per state; -1 = not reached */
     int *prev;               /* per state; -1 = none */
+    char *seen;              /* per stop; all 0 between revisits() calls */
 } Search;
 
 const char *dijkstra_status_str (DijkstraStatus s)
@@ -111,11 +117,23 @@ static DijkstraStatus check_args (const Graph *g, int from, int to,
     return DIJKSTRA_OK;
 }
 
+/* Zeroed block through malloc, so the test build counts it too. */
+static void *calloc_zero (size_t n)
+{
+    void *p = malloc (n > 0 ? n : 1);
+    if (p != NULL)
+    {
+        memset (p, 0, n > 0 ? n : 1);
+    }
+    return p;
+}
+
 static void search_free (Search *s)
 {
     free (s->group);
     free (s->dist);
     free (s->prev);
+    free (s->seen);
     memset (s, 0, sizeof (*s));
 }
 
@@ -128,7 +146,9 @@ static DijkstraStatus search_init (Search *s, const Graph *g)
     s->group = malloc ((n > 0 ? n : 1) * sizeof (int));
     s->dist = malloc ((n + 1) * sizeof (int));
     s->prev = malloc ((n + 1) * sizeof (int));
-    if (s->group == NULL || s->dist == NULL || s->prev == NULL)
+    s->seen = calloc_zero ((size_t) graph_num_stops (g));
+    if (s->group == NULL || s->dist == NULL || s->prev == NULL
+        || s->seen == NULL)
     {
         search_free (s);
         return DIJKSTRA_ERR_NOMEM;
@@ -316,6 +336,28 @@ static int same_edges (const Route *a, const Route *b)
                           (size_t) a->n_edges * sizeof (int)) == 0);
 }
 
+/* 1 if the route's stops (from, then each edge's to) include one twice.
+ * O(n_edges): marks stops in s->seen and clears exactly those marks after. */
+static int revisits (Search *s, int from, const Route *r)
+{
+    int twice = 0;
+    int k = 0;
+    s->seen[from] = 1;
+    while (k < r->n_edges && !twice)
+    {
+        int v = graph_edge (s->g, r->edges[k])->to;
+        twice = s->seen[v];
+        s->seen[v] = 1;
+        k++;
+    }
+    s->seen[from] = 0;
+    for (int i = 0; i < k; i++)
+    {
+        s->seen[graph_edge (s->g, r->edges[i])->to] = 0;
+    }
+    return twice;
+}
+
 /* Rank routes[0..count) by cost_s with Ex2's quicksort, keeping routes[0]
  * (the best) first. count >= 2. */
 static void rank_routes (Route *routes, int count)
@@ -393,7 +435,8 @@ DijkstraStatus dijkstra_routes (const Graph *g, int from, int to,
 
     /* One search per distinct line leaving from (out-edge order), with the
      * first boarding forced onto it, until DIJKSTRA_MAX_ROUTES routes or
-     * DIJKSTRA_MAX_SEARCHES searches. Names are checked only against the
+     * DIJKSTRA_MAX_SEARCHES searches (dropped routes count as searches,
+     * not as routes). Names are checked only against the
      * lines already searched (< DIJKSTRA_MAX_SEARCHES), so a stop with many
      * out-edges of few lines stays linear. from == to: the best is the
      * empty route and there are no alternatives. */
@@ -437,7 +480,24 @@ DijkstraStatus dijkstra_routes (const Graph *g, int from, int to,
         {
             dup = same_edges (&alt, &list.routes[j]);
         }
-        if (dup)
+        /* Drop backtracking and much slower alternatives. routes[0] is still
+         * the best here (ranking comes after the loop). */
+        int reason = 0;
+        if (!dup && revisits (&s, from, &alt))
+        {
+            reason = DIJKSTRA_DROP_REVISIT;
+        }
+        else if (!dup && (long long) alt.cost_s
+                         > (long long) list.routes[0].cost_s
+                           + DIJKSTRA_MAX_EXTRA_COST)
+        {
+            reason = DIJKSTRA_DROP_COST;
+        }
+        if (reason != 0)
+        {
+            DROPPED (&alt, reason);
+        }
+        if (dup || reason != 0)
         {
             route_free (&alt);
         }

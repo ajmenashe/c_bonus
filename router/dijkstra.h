@@ -36,6 +36,13 @@
 #define DIJKSTRA_MAX_TRANSFER_PENALTY     3600
 #define DIJKSTRA_MAX_ROUTES               8      /* best + alternatives */
 #define DIJKSTRA_MAX_SEARCHES             32     /* per dijkstra_routes call */
+#define DIJKSTRA_MAX_EXTRA_COST           1800   /* alternatives: best cost_s + 30 min */
+
+#ifdef DIJKSTRA_TEST_HOOKS
+/* Why dijkstra_routes dropped an alternative, passed to test_dropped(). */
+#define DIJKSTRA_DROP_REVISIT 1   /* visits some stop twice */
+#define DIJKSTRA_DROP_COST    2   /* cost_s > best cost_s + DIJKSTRA_MAX_EXTRA_COST */
+#endif
 
 typedef enum DijkstraStatus
 {
@@ -71,8 +78,11 @@ DijkstraStatus dijkstra_route (const Graph *g, int from, int to,
 
 /* The cheapest route (exactly dijkstra_route's), then one search per
  * distinct line leaving from (out-edge order) with the first boarding forced
- * onto that line, either direction; later boardings are free. Distinct
- * results are kept, at most DIJKSTRA_MAX_ROUTES in all, and it stops after
+ * onto that line, either direction; later boardings are free. An alternative
+ * is dropped if it duplicates a kept route, visits any stop twice (it
+ * backtracks), or costs more than the best's cost_s + DIJKSTRA_MAX_EXTRA_COST;
+ * the best route itself is never dropped. The rest are kept, at most
+ * DIJKSTRA_MAX_ROUTES in all (dropped ones don't count), and it stops after
  * DIJKSTRA_MAX_SEARCHES searches (the first one included), so later lines
  * may not be tried even if they are cheaper. 2+ routes are ranked
  * by cost_s with Ex2's bus_quick_sort; the best route is always routes[0],
