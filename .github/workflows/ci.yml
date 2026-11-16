@@ -25,3 +25,7 @@ jobs:
 
       - name: Run tests
         run: make test
+
+      # Part B visualizer (B.8): C tests and the CLI under AddressSanitizer + UBSan.
+      - name: Visualizer tests under ASan/UBSan
+        run: make viz-asan-test
