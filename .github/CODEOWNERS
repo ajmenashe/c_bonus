@@ -9,16 +9,17 @@
 /tests/                @ajmenashe
 /fuzz/                 @ajmenashe
 /.github/workflows/    @ajmenashe
-/data/                 @eitanabboudi
-/planner/              @eitanabboudi
-/bench/                @eitanabboudi
-/README.md             @eitanabboudi
+/data/                 @avisamter-lgtm
+# planner/: Avi's data pipeline and router wrapper; Albert's map
+/planner/              @avisamter-lgtm @ajmenashe
+/bench/                @ajmenashe
 
-# Shared files: everyone reviews changes
-/CLAUDE.md             @avisamter-lgtm @ajmenashe @eitanabboudi
-/AI_LOG.md             @avisamter-lgtm @ajmenashe @eitanabboudi
-/CONTRACT.md           @avisamter-lgtm @ajmenashe @eitanabboudi
-/.claude/              @avisamter-lgtm @ajmenashe @eitanabboudi
-/docs/plans/           @avisamter-lgtm @ajmenashe @eitanabboudi
-/Makefile              @avisamter-lgtm @ajmenashe @eitanabboudi
-/fib/                  @avisamter-lgtm @ajmenashe @eitanabboudi
+# Shared files: both of us review changes
+/README.md             @avisamter-lgtm @ajmenashe
+/CLAUDE.md             @avisamter-lgtm @ajmenashe
+/AI_LOG.md             @avisamter-lgtm @ajmenashe
+/CONTRACT.md           @avisamter-lgtm @ajmenashe
+/.claude/              @avisamter-lgtm @ajmenashe
+/docs/plans/           @avisamter-lgtm @ajmenashe
+/Makefile              @avisamter-lgtm @ajmenashe
+/fib/                  @avisamter-lgtm @ajmenashe
