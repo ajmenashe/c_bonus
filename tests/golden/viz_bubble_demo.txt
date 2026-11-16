@@ -1,0 +1,89 @@
+=== bubble sort (mirror of ex2 bus_bubble_sort) ===
+3 BusLine cells, sizeof(BusLine) = 36 bytes (0x24).
+Addresses are FAKE: base + index * sizeof(BusLine).
+As in Ex2, `end` points AT the last element (not one past it).
+
+Memory before sorting:
+  [0] 0x1000 (+  0)  Dan      dist=  12 dur= 15 freq= 5  <-- start
+  [1] 0x1024 (+ 36)  Alice    dist=   7 dur= 12 freq= 3
+  [2] 0x1048 (+ 72)  Charlie  dist=  20 dur= 23 freq= 8  <-- end
+  end - start = 2 elements = 72 bytes
+Array: [Dan, Alice, Charlie]
+
+=== Pass 1: last = 0x1048 -> [2] "Charlie" ===
+  Check last > start: 0x1048 > 0x1000 is true, so this pass runs.
+
+--- Step 1 (pass 1): compare ---
+  [0] 0x1000 (+  0)  Dan      dist=  12 dur= 15 freq= 5  <-- start, cur
+  [1] 0x1024 (+ 36)  Alice    dist=   7 dur= 12 freq= 3  <-- cur + 1
+  [2] 0x1048 (+ 72)  Charlie  dist=  20 dur= 23 freq= 8  <-- end, last
+  Pointers:
+    start   = 0x1000 -> [0] "Dan"
+    end     = 0x1048 -> [2] "Charlie"
+    last    = 0x1048 -> [2] "Charlie"
+    cur     = 0x1000 -> [0] "Dan"
+    cur + 1 = 0x1024 -> [1] "Alice"
+  cur + 1 is 1 element = 36 bytes after cur.
+  strcmp(cur->name, (cur + 1)->name) = strcmp("Dan", "Alice") > 0  ->  SWAP
+  SWAP: swap_lines(0x1000, 0x1024) exchanged all 36 bytes of the two cells.
+  The pointers did not move; the contents did:
+    0x1000 [0]: Dan     -> Alice
+    0x1024 [1]: Alice   -> Dan
+  Memory after swap:
+  [0] 0x1000 (+  0)  Alice    dist=   7 dur= 12 freq= 3  <-- start, cur
+  [1] 0x1024 (+ 36)  Dan      dist=  12 dur= 15 freq= 5  <-- cur + 1
+  [2] 0x1048 (+ 72)  Charlie  dist=  20 dur= 23 freq= 8  <-- end, last
+  Array after swap: [Alice, Dan, Charlie]
+
+--- Step 2 (pass 1): compare ---
+  [0] 0x1000 (+  0)  Alice    dist=   7 dur= 12 freq= 3  <-- start
+  [1] 0x1024 (+ 36)  Dan      dist=  12 dur= 15 freq= 5  <-- cur
+  [2] 0x1048 (+ 72)  Charlie  dist=  20 dur= 23 freq= 8  <-- end, last, cur + 1
+  Pointers:
+    start   = 0x1000 -> [0] "Alice"
+    end     = 0x1048 -> [2] "Charlie"
+    last    = 0x1048 -> [2] "Charlie"
+    cur     = 0x1024 -> [1] "Dan"
+    cur + 1 = 0x1048 -> [2] "Charlie"
+  cur + 1 is 1 element = 36 bytes after cur.
+  strcmp(cur->name, (cur + 1)->name) = strcmp("Dan", "Charlie") > 0  ->  SWAP
+  SWAP: swap_lines(0x1024, 0x1048) exchanged all 36 bytes of the two cells.
+  The pointers did not move; the contents did:
+    0x1024 [1]: Dan     -> Charlie
+    0x1048 [2]: Charlie -> Dan
+  Memory after swap:
+  [0] 0x1000 (+  0)  Alice    dist=   7 dur= 12 freq= 3  <-- start
+  [1] 0x1024 (+ 36)  Charlie  dist=  20 dur= 23 freq= 8  <-- cur
+  [2] 0x1048 (+ 72)  Dan      dist=  12 dur= 15 freq= 5  <-- end, last, cur + 1
+  Array after swap: [Alice, Charlie, Dan]
+
+  cur = 0x1048 == last, so cur < last is false: pass 1 ends.
+  [2] "Dan" is now in its final place.
+
+=== Pass 2: last = 0x1024 -> [1] "Charlie" ===
+  Check last > start: 0x1024 > 0x1000 is true, so this pass runs.
+
+--- Step 3 (pass 2): compare ---
+  [0] 0x1000 (+  0)  Alice    dist=   7 dur= 12 freq= 3  <-- start, cur
+  [1] 0x1024 (+ 36)  Charlie  dist=  20 dur= 23 freq= 8  <-- last, cur + 1
+  [2] 0x1048 (+ 72)  Dan      dist=  12 dur= 15 freq= 5 [final]  <-- end
+  Pointers:
+    start   = 0x1000 -> [0] "Alice"
+    end     = 0x1048 -> [2] "Dan"
+    last    = 0x1024 -> [1] "Charlie"
+    cur     = 0x1000 -> [0] "Alice"
+    cur + 1 = 0x1024 -> [1] "Charlie"
+  cur + 1 is 1 element = 36 bytes after cur.
+  strcmp(cur->name, (cur + 1)->name) = strcmp("Alice", "Charlie") <= 0  ->  no swap
+
+  cur = 0x1024 == last, so cur < last is false: pass 2 ends.
+  [1] "Charlie" is now in its final place.
+
+  last = start, so last > start is false: the sort ends.
+
+=== Final array ===
+  [0] 0x1000 (+  0)  Alice    dist=   7 dur= 12 freq= 3 [final]  <-- start
+  [1] 0x1024 (+ 36)  Charlie  dist=  20 dur= 23 freq= 8 [final]
+  [2] 0x1048 (+ 72)  Dan      dist=  12 dur= 15 freq= 5 [final]  <-- end
+[Alice, Charlie, Dan]
+Comparisons: 3, swaps: 2

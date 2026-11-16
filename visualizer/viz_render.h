@@ -11,6 +11,9 @@
 
 #include "viz_events.h"
 
+/* Deepest quick-sort call whose number is remembered for "back in call N". */
+#define VIZ_MAX_DEPTH 64
+
 typedef struct VizView
 {
     FILE *out;
@@ -22,7 +25,11 @@ typedef struct VizView
     unsigned char *final;     /* final[i] = 1 once cell i is in place */
     int name_width;           /* widest name, for alignment */
     int step;                 /* comparisons shown so far */
-    int swaps;                /* swaps shown so far */
+    int swaps;                /* swaps shown so far (self-swaps included) */
+    int self_swaps;           /* quick: swaps of a cell with itself */
+    int calls;                /* quick: bus_quick_sort calls so far */
+    int max_depth;            /* quick: deepest call so far */
+    int call_at_depth[VIZ_MAX_DEPTH + 1]; /* quick: call number per depth */
 } VizView;
 
 /*
