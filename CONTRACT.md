@@ -6,7 +6,7 @@ This file defines the interfaces between our parts, so each of us can build agai
 
 ## Part A: Python binding API
 
-**DRAFT proposed by Avi (2026-11-12), not yet agreed.** Implemented in `binding/bus_module.py`, which loads `binding/libbus.so` (`make binding`). Every sort and check runs in Ex2's C code; the binding never sorts in Python and has no Python fallback.
+**Agreed.** Proposed by Avi (2026-11-12), signed off by Albert (2026-11-16) after the A.14 tests (`tests/test_bus_module.py`) checked every rule below. Implemented in `binding/bus_module.py`, which loads `binding/libbus.so` (`make binding`). Every sort and check runs in Ex2's C code; the binding never sorts in Python and has no Python fallback.
 
 ### `BusLine` structure
 
@@ -212,5 +212,6 @@ How a change gets agreed: a PR that changes this file, approved by the other per
 
 | Date | Change | Agreed by |
 |---|---|---|
+| 2026-11-12 | Part A Python binding API (proposed by Avi) | Avi; Albert, 2026-11-16 |
 | 2026-11-14 | Draft Part C stops.csv / segments.csv | pending (Albert) |
 | 2026-11-16 | Draft Part C router C API and query result format (Avi) | pending (Albert) |
