@@ -4,12 +4,13 @@ Run from the repo root: make router-py-test
 Stops are looked up by name: build_data.py assigns the ids.
 """
 
+import csv
 from pathlib import Path
 
 import pytest
 
 import router as router_py
-from router import MAX_ROUTES, Router
+from router import MAX_LEG_STOPS, MAX_ROUTES, Router, Stop
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 GIVAT_RAM = "Safra Campus/University Entry Terminal"
@@ -46,6 +47,46 @@ def test_route_between_campuses(router):
     assert routes
     for route in routes:
         check_route(route, src, dst)
+
+
+def segment_pairs():
+    """{(line, direction): {(from_stop_id, to_stop_id), ...}} from segments.csv."""
+    pairs = {}
+    with open(DATA_DIR / "segments.csv", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            key = (row["line"], int(row["direction"]))
+            pairs.setdefault(key, set()).add((int(row["from_stop_id"]),
+                                              int(row["to_stop_id"])))
+    return pairs
+
+
+def test_leg_stops_between_campuses(router):
+    """Every leg's stops: board first, alight last, real Stop records, legs
+    joined up, and every hop a segment of that leg's line and direction."""
+    src, dst = stop_id(router, GIVAT_RAM), stop_id(router, MOUNT_SCOPUS)
+    all_stops = router.stops()
+    pairs = segment_pairs()
+    routes = router.route(src, dst, max_routes=MAX_ROUTES)
+    assert routes
+    for route in routes:
+        for prev, leg in zip((None,) + route.legs, route.legs):
+            assert isinstance(leg.stops, tuple)
+            assert all(isinstance(s, Stop) for s in leg.stops)
+            assert 2 <= len(leg.stops) <= MAX_LEG_STOPS
+            assert leg.stops[0].id == leg.board_id
+            assert leg.stops[-1].id == leg.alight_id
+            assert leg.stops[0].name == leg.board_name
+            assert leg.stops[-1].name == leg.alight_name
+            for s in leg.stops:
+                assert s == all_stops[s.id]
+            if prev is not None:
+                assert leg.stops[0] == prev.stops[-1]
+            run = pairs[(leg.line, leg.direction)]
+            for a, b in zip(leg.stops, leg.stops[1:]):
+                assert (a.id, b.id) in run, (leg.line, leg.direction, a.id, b.id)
+    # The path from the first stop to the last, without repeats at the joins.
+    path = [routes[0].legs[0].stops[0]] + [s for leg in routes[0].legs for s in leg.stops[1:]]
+    assert path[0].id == src and path[-1].id == dst
 
 
 def test_start_equals_destination(router):
@@ -90,7 +131,8 @@ def test_constants_match_c(router):
 
 
 @pytest.mark.parametrize("name, wrong", [("ERR_MSG_LEN", 255), ("MAX_ROUTES", 9),
-                                         ("NO_ROUTE", 7)])
+                                         ("NO_ROUTE", 7), ("MAX_LEG_STOPS", 63),
+                                         ("ERR_TOO_MANY_STOPS", 7)])
 def test_constant_mismatch_is_refused(router, monkeypatch, name, wrong):
     monkeypatch.setattr(router_py, name, wrong)
     with pytest.raises(RuntimeError, match=f"ROUTER_{name}"):
