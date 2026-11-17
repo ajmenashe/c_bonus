@@ -9,9 +9,14 @@ library can't be loaded, importing this module fails.
 A line is a tuple (name, distance, duration, frequency): a str and three ints.
 
 Ex2 convention: `end` points AT the last element, not one past it.
+
+The C calls of bubble_sort, quick_sort and partition run on a dedicated worker
+thread with a fixed 16 MB stack, so they are safe to call from any thread,
+including one created with a small stack.
 """
 
 import ctypes
+import threading
 from pathlib import Path
 
 __all__ = [
@@ -26,10 +31,21 @@ MAX_NAME_BYTES = NAME_LEN - 1      # room for the terminating '\0'
 C_INT_MIN = -(2 ** 31)
 C_INT_MAX = 2 ** 31 - 1
 
-# Most lines a sort wrapper passes to C. Ex2's quicksort uses the last element
-# as pivot and recurses once per line on sorted or equal-key input, so a large
-# list can overflow the C stack and crash the whole Python process.
+# Most lines bubble_sort, quick_sort and is_equal pass to C.
+# - Ex2's quicksort uses the last element as pivot and recurses once per line on
+#   sorted or equal-key input. The worker stack below holds 10,000 levels with a
+#   wide margin (about 65 bytes per level, so ~650 KB of 16 MB), leaving room for
+#   bigger frames in debug or sanitizer builds. Without a limit, a large enough
+#   list would still overflow 16 MB and crash the whole Python process.
+# - Both sorts and is_equal are quadratic in the worst case, so the limit also
+#   bounds how long one call can block.
 MAX_LINES = 10_000
+
+# Stack size of the worker thread that runs the sort and partition C calls.
+# threading.stack_size() is process-wide, so it is only changed under this lock
+# and restored right after the worker starts.
+_WORKER_STACK = 16 * 1024 * 1024
+_STACK_LOCK = threading.Lock()
 
 
 class BusLine(ctypes.Structure):
@@ -130,12 +146,45 @@ def _check_lines(lines):
     return [_check_line(line, i) for i, line in enumerate(lines)]
 
 
-def _check_count(checked, func):
+_SORT_LIMIT_REASON = "Ex2's C sorts are quadratic and quicksort recurses once per line"
+_EQUAL_LIMIT_REASON = "Ex2's C is_equal compares every pair of names"
+
+
+def _check_count(checked, func, reason=_SORT_LIMIT_REASON):
     if len(checked) > MAX_LINES:
         raise ValueError(
-            f"{func}: got {len(checked)} lines, max is {MAX_LINES} "
-            "(Ex2's C quicksort can overflow the stack on large sorted input)"
+            f"{func}: got {len(checked)} lines, max is {MAX_LINES} ({reason})"
         )
+
+
+def _call_on_big_stack(cfunc, *args):
+    """Run cfunc(*args) on a new thread with a _WORKER_STACK stack and return its result.
+
+    The stack size is set under _STACK_LOCK and restored as soon as the thread
+    has started (or failed to start). The join happens outside the lock, so
+    concurrent callers don't wait for each other. An exception raised in the
+    worker is re-raised here, in the caller. The worker's closure keeps the
+    C array alive until the C call returns, even if the caller stops waiting.
+    """
+    outcome = {}
+
+    def work():
+        try:
+            outcome["result"] = cfunc(*args)
+        except BaseException as exc:  # re-raised in the caller below
+            outcome["error"] = exc
+
+    worker = threading.Thread(target=work, name="bus_module-c-call", daemon=True)
+    with _STACK_LOCK:
+        previous = threading.stack_size(_WORKER_STACK)
+        try:
+            worker.start()
+        finally:
+            threading.stack_size(previous)
+    worker.join()
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["result"]
 
 
 def _as_tuples(checked):
@@ -172,6 +221,8 @@ def _from_array(arr):
 # Every wrapper copies the input into a fresh C array; the input is never changed.
 # Lists of 0 or 1 lines return before any array or pointer is built, because
 # start + n - 1 is invalid when n = 0 (and there is nothing to sort when n = 1).
+# bubble_sort, quick_sort and partition make their C call through
+# _call_on_big_stack, so the caller's own stack size doesn't matter.
 
 
 def bubble_sort(lines):
@@ -184,7 +235,7 @@ def bubble_sort(lines):
     if len(checked) < 2:
         return _as_tuples(checked)
     arr = _to_array(checked)
-    _lib.bus_bubble_sort(*_bounds(arr))
+    _call_on_big_stack(_lib.bus_bubble_sort, *_bounds(arr))
     return _from_array(arr)
 
 
@@ -199,7 +250,7 @@ def quick_sort(lines, key):
     if len(checked) < 2:
         return _as_tuples(checked)
     arr = _to_array(checked)
-    _lib.bus_quick_sort(*_bounds(arr), _SORT_TYPES[key])
+    _call_on_big_stack(_lib.bus_quick_sort, *_bounds(arr), _SORT_TYPES[key])
     return _from_array(arr)
 
 
@@ -212,7 +263,7 @@ def partition(lines, key):
     if len(checked) == 1:
         return _as_tuples(checked), 0
     arr = _to_array(checked)
-    pivot = _lib.partition(*_bounds(arr), _SORT_TYPES[key])
+    pivot = _call_on_big_stack(_lib.partition, *_bounds(arr), _SORT_TYPES[key])
     index = (ctypes.addressof(pivot.contents) - ctypes.addressof(arr)) // ctypes.sizeof(BusLine)
     return _from_array(arr), index
 
@@ -228,9 +279,14 @@ def is_sorted(lines, key):
 
 
 def is_equal(sorted_lines, original_lines):
-    """C is_equal: same length and every original name appears in sorted_lines."""
+    """C is_equal: same length and every original name appears in sorted_lines.
+
+    Raises ValueError if either list has more than MAX_LINES lines.
+    """
     a = _check_lines(sorted_lines)
     b = _check_lines(original_lines)
+    _check_count(a, "is_equal", _EQUAL_LIMIT_REASON)
+    _check_count(b, "is_equal", _EQUAL_LIMIT_REASON)
     if not a or not b:
         return len(a) == len(b)
     arr_a = _to_array(a)

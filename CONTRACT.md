@@ -36,7 +36,8 @@ Every function takes a list (any iterable) of lines, copies it into a new C arra
 - `key` for `quick_sort` and `partition`: `"distance"`, `"duration"` or `"frequency"`. `is_sorted` also accepts `"name"`. Anything else raises `ValueError`.
 - Sorts are ascending. `quick_sort` is not stable: lines with equal keys may change order.
 - **0 or 1 lines never reach C** (Ex2's `end` is `start + n - 1`, invalid for n = 0): sorts return a copy, `is_sorted` returns `True`, `partition` returns `(copy, 0)` for one line and raises `ValueError` for none, and `is_equal` returns whether both are empty when either side is empty.
-- **At most `MAX_LINES` = 10,000 lines** for `bubble_sort` and `quick_sort`; more raises `ValueError` before anything reaches C. Ex2's quicksort recurses once per line on sorted or equal-key input, so a bigger list can overflow the C stack and crash Python. `partition`, `is_sorted` and `is_equal` have no limit.
+- **At most `MAX_LINES` = 10,000 lines** for `bubble_sort`, `quick_sort` and each argument of `is_equal`; more raises `ValueError` before anything reaches C. Ex2's quicksort recurses once per line on sorted or equal-key input, and both sorts and `is_equal` are quadratic in the worst case. `partition` and `is_sorted` have no limit.
+- **Safe from any thread:** the C calls of `bubble_sort`, `quick_sort` and `partition` run on a dedicated worker thread with a fixed 16 MB stack (10,000 recursion levels need about 650 KB), so a caller on a small-stack thread can't crash Python. The caller waits for the result; an exception in the worker is re-raised in the caller.
 - If `libbus.so` can't be loaded, `import bus_module` raises `ImportError`.
 
 ## Part C: data files
@@ -215,3 +216,4 @@ How a change gets agreed: a PR that changes this file, approved by the other per
 | 2026-11-12 | Part A Python binding API (proposed by Avi) | Avi; Albert, 2026-11-16 |
 | 2026-11-14 | Draft Part C stops.csv / segments.csv | pending (Albert) |
 | 2026-11-16 | Draft Part C router C API and query result format (Avi) | pending (Albert) |
+| 2026-11-17 | Part A: sort and partition C calls run on a 16 MB worker-thread stack; `MAX_LINES` now also applies to `is_equal` (Avi, from the A.15 review) | pending (Albert) |
