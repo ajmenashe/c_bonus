@@ -23,6 +23,7 @@ ROUTER_LIB     := $(ROUTER_BUILD)/librouter.so
 ROUTER_LIB_SRC := $(ROUTER_API_SRC) $(ROUTER_DIJKSTRA_SRC) $(ROUTER_GRAPH_SRC) \
                   $(ROUTER_HEAP_SRC) $(ROUTER_EX2_SORT_SRC)
 ROUTER_TEST_API := $(ROUTER_BUILD)/test_router_api
+ROUTER_API_CASES := $(ROUTER_BUILD)/api_cases
 
 ALL_TARGETS += $(ROUTER_TEST_HEAP) $(ROUTER_TEST_GRAPH) $(ROUTER_TEST_DIJKSTRA) $(ROUTER_LIB) \
                $(ROUTER_TEST_API)
@@ -63,7 +64,8 @@ $(ROUTER_BUILD):
 router-test: router-heap-test router-graph-test router-dijkstra-test router-api-test
 
 router-api-test: $(ROUTER_TEST_API)
-	./$(ROUTER_TEST_API) data/stops.csv data/segments.csv
+	mkdir -p $(ROUTER_API_CASES)
+	./$(ROUTER_TEST_API) data/stops.csv data/segments.csv $(ROUTER_API_CASES)
 
 router-heap-test: $(ROUTER_TEST_HEAP)
 	./$(ROUTER_TEST_HEAP)
@@ -124,4 +126,5 @@ router-asan-test: $(ROUTER_ASAN_HEAP) $(ROUTER_ASAN_GRAPH) $(ROUTER_ASAN_DIJKSTR
 	./$(ROUTER_ASAN_GRAPH) data/stops.csv data/segments.csv $(ROUTER_ASAN_BUILD)/graph_cases
 	mkdir -p $(ROUTER_ASAN_BUILD)/dijkstra_cases
 	./$(ROUTER_ASAN_DIJKSTRA) data/stops.csv data/segments.csv $(ROUTER_ASAN_BUILD)/dijkstra_cases
-	./$(ROUTER_ASAN_API) data/stops.csv data/segments.csv
+	mkdir -p $(ROUTER_ASAN_BUILD)/api_cases
+	./$(ROUTER_ASAN_API) data/stops.csv data/segments.csv $(ROUTER_ASAN_BUILD)/api_cases

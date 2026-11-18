@@ -124,11 +124,11 @@ const char *router_status_str (int status);
 
 - `RouterHandle` is opaque. Every function that returns `int` returns a `RouterStatus` value (a plain `int`, so ctypes never depends on the size of an enum).
 - `router_open`: loads and validates both files (rules in "Part C: data files"). `err_msg` may be NULL; otherwise it holds `ROUTER_ERR_MSG_LEN` (256) bytes and receives the reason on any error, e.g. `"segments.csv:12: ..."` on `ROUTER_ERR_LOAD` (`""` on success). On any error `*out` is NULL.
-- `router_query`: the best route, then ranked alternatives (`cost_s` never decreases). `results` holds `max_routes` entries, `max_routes` is 1 to `ROUTER_MAX_ROUTES`, and `results[0..*count)` are filled. On any status other than `ROUTER_OK`, `*count` is 0. `from_id == to_id` gives one route with no legs. An alternative with more than `ROUTER_MAX_LEGS` legs is left out; if the best route has too many legs, the query fails with `ROUTER_ERR_TOO_MANY_LEGS`.
+- `router_query`: the best route, then ranked alternatives (`cost_s` never decreases). `results` holds `max_routes` entries, `max_routes` is 1 to `ROUTER_MAX_ROUTES`, and `results[0..*count)` are filled. On any status other than `ROUTER_OK`, `*count` is 0. `from_id == to_id` gives one route with no legs. An alternative with more than `ROUTER_MAX_LEGS` legs, or with a leg of more than `ROUTER_MAX_LEG_STOPS` stops, is left out (so `*count` may be less than the number of routes found); if the best route is like that, the query fails with `ROUTER_ERR_TOO_MANY_LEGS` or `ROUTER_ERR_TOO_MANY_STOPS`. A leg's stops are never truncated.
 - `router_close`: frees the handle. NULL is a no-op. Call it once per handle: a second call on the same handle is a double free.
 - `router_num_stops`: the number of stops loaded.
-- `router_layout`: `sizeof` a struct (`"RouterLeg"`, `"RouterRoute"`) or `offsetof` a field (`"RouterLeg.ride_s"`, `"RouterRoute.legs"`, ...); `(size_t)-1` if the name is unknown. Python uses it to check its ctypes classes at load time.
-- `router_constant`: the value of a limit (`"ROUTER_MAX_ROUTES"`, `"ROUTER_MAX_LEGS"`, `"ROUTER_LINE_LEN"`, `"ROUTER_ERR_MSG_LEN"`) or a status code (`"ROUTER_OK"` ... `"ROUTER_ERR_TOO_MANY_LEGS"`) by name. Returns `ROUTER_ERR_NULL` for a NULL argument and `ROUTER_ERR_BAD_ARG` for an unknown name, leaving `*out` unchanged. Python checks all its copies of these values with it at load time.
+- `router_layout`: `sizeof` a struct (`"RouterLeg"`, `"RouterRoute"`) or `offsetof` a field (`"RouterLeg.ride_s"`, `"RouterLeg.stops"`, `"RouterRoute.legs"`, ...); `(size_t)-1` if the name is unknown. Python uses it to check its ctypes classes at load time.
+- `router_constant`: the value of a limit (`"ROUTER_MAX_ROUTES"`, `"ROUTER_MAX_LEGS"`, `"ROUTER_MAX_LEG_STOPS"`, `"ROUTER_LINE_LEN"`, `"ROUTER_ERR_MSG_LEN"`) or a status code (`"ROUTER_OK"` ... `"ROUTER_ERR_TOO_MANY_STOPS"`) by name. Returns `ROUTER_ERR_NULL` for a NULL argument and `ROUTER_ERR_BAD_ARG` for an unknown name, leaving `*out` unchanged. Python checks all its copies of these values with it at load time.
 - `router_status_str`: the constant's name, e.g. `"ROUTER_NO_ROUTE"`; `"ROUTER_UNKNOWN"` otherwise.
 
 ### Status codes (`RouterStatus`)
@@ -143,6 +143,7 @@ const char *router_status_str (int status);
 | 5 | `ROUTER_ERR_NOMEM` | out of memory |
 | 6 | `ROUTER_ERR_LOAD` | a data file is missing or breaks the contract |
 | 7 | `ROUTER_ERR_TOO_MANY_LEGS` | the best route has more than `ROUTER_MAX_LEGS` legs |
+| 8 | `ROUTER_ERR_TOO_MANY_STOPS` | the best route has a leg with more than `ROUTER_MAX_LEG_STOPS` stops |
 
 ### Python API (`planner/router.py`)
 
@@ -172,6 +173,7 @@ with Router("data") as r:
 |---|---|---|
 | `ROUTER_MAX_ROUTES` | 8 | best route + alternatives per query (Python `MAX_ROUTES`) |
 | `ROUTER_MAX_LEGS` | 16 | legs per route (Python `MAX_LEGS`) |
+| `ROUTER_MAX_LEG_STOPS` | 64 | stops per leg, board and alight included, so at most 63 segments (Python `MAX_LEG_STOPS`) |
 | `ROUTER_LINE_LEN` | 21 | line name buffer, including the `'\0'` (Ex2's `NAME_LEN`; names are 1 to 20 bytes) |
 | `ROUTER_ERR_MSG_LEN` | 256 | `router_open`'s `err_msg` buffer |
 
@@ -189,6 +191,8 @@ The structs hold no pointers: the caller owns the results array and nothing need
 | `wait_s` | `int` | `frequency_min * 30` (half the headway) |
 | `ride_s` | `int` | sum of `duration_s` over the segments ridden |
 | `line` | `char[21]` | line name, NUL-terminated |
+| `num_stops` | `int` | 2 to 64 |
+| `stops` | `int[64]` | `stops[0..num_stops)` valid: every `stop_id` the leg passes, in ride order; `stops[0]` is `board_stop`, `stops[num_stops - 1]` is `alight_stop`. Never truncated (see `router_query`) |
 
 `RouterRoute`:
 
@@ -203,7 +207,7 @@ The structs hold no pointers: the caller owns the results array and nothing need
 ### Python result types
 
 - `Route`: `travel_s`, `cost_s`, `transfers` (`int`), `legs` (tuple of `Leg`, in ride order), and the property `travel_min` (`travel_s / 60`).
-- `Leg`: `line` (`str`), `direction`, `board_id`, `alight_id`, `wait_s`, `ride_s` (`int`), `board_name`, `alight_name` (`str`, from `stops.csv`), and the properties `wait_min` and `ride_min`.
+- `Leg`: `line` (`str`), `direction`, `board_id`, `alight_id`, `wait_s`, `ride_s` (`int`), `board_name`, `alight_name` (`str`, from `stops.csv`), `stops` (a tuple of `Stop`, every stop the leg passes in ride order: `stops[0]` is the board stop, `stops[-1]` the alight stop; for drawing the path), and the properties `wait_min` and `ride_min`.
 - `Stop`: `id` (`int`), `name` (`str`), `lat`, `lon` (`float`).
 - Both `Route` and `Leg` are frozen (immutable).
 
@@ -217,3 +221,4 @@ How a change gets agreed: a PR that changes this file, approved by the other per
 | 2026-11-14 | Draft Part C stops.csv / segments.csv | pending (Albert) |
 | 2026-11-16 | Draft Part C router C API and query result format (Avi) | pending (Albert) |
 | 2026-11-17 | Part A: sort and partition C calls run on a 16 MB worker-thread stack; `MAX_LINES` now also applies to `is_equal` (Avi, from the A.15 review) | pending (Albert) |
+| 2026-11-17 | Leg stops: `RouterLeg.num_stops` / `stops`, `ROUTER_MAX_LEG_STOPS` = 64, status 8 `ROUTER_ERR_TOO_MANY_STOPS` (too-long alternatives left out, too-long best route errors), Python `Leg.stops` (tuple of `Stop`) (Avi) | pending (Albert) |
