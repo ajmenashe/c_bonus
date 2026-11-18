@@ -95,7 +95,11 @@ static int continues (const Graph *g, int a, int b)
            && strcmp (ea->line.name, eb->line.name) == 0;
 }
 
-/* Fills *out from r. Returns 0 if r has more than ROUTER_MAX_LEGS legs. */
+/* Fills *out from r. Returns ROUTER_OK, ROUTER_ERR_TOO_MANY_LEGS if r has
+ * more than ROUTER_MAX_LEGS legs, or ROUTER_ERR_TOO_MANY_STOPS if a leg has
+ * more than ROUTER_MAX_LEG_STOPS stops (*out is then partly filled). Within a
+ * leg the edges chain (the loader checks each run's to == next from), so a
+ * leg's stops are its first edge's from, then every edge's to. */
 static int to_router_route (const Graph *g, const Route *r, RouterRoute *out)
 {
     memset (out, 0, sizeof *out);
@@ -110,7 +114,7 @@ static int to_router_route (const Graph *g, const Route *r, RouterRoute *out)
         {
             if (n == ROUTER_MAX_LEGS)
             {
-                return 0;
+                return ROUTER_ERR_TOO_MANY_LEGS;
             }
             RouterLeg *leg = &out->legs[n++];
             leg->direction = e->direction;
@@ -118,13 +122,20 @@ static int to_router_route (const Graph *g, const Route *r, RouterRoute *out)
             leg->wait_s = e->line.frequency * 30;
             memcpy (leg->line, e->line.name, ROUTER_LINE_LEN);
             leg->line[ROUTER_LINE_LEN - 1] = '\0';
+            leg->stops[0] = e->from;
+            leg->num_stops = 1;
         }
         RouterLeg *leg = &out->legs[n - 1];
+        if (leg->num_stops == ROUTER_MAX_LEG_STOPS)
+        {
+            return ROUTER_ERR_TOO_MANY_STOPS;
+        }
+        leg->stops[leg->num_stops++] = e->to;
         leg->alight_stop = e->to;
         leg->ride_s += e->line.duration;
     }
     out->num_legs = n;
-    return 1;
+    return ROUTER_OK;
 }
 
 int router_query (const RouterHandle *h, int from_id, int to_id, int max_routes,
@@ -163,14 +174,17 @@ int router_query (const RouterHandle *h, int from_id, int to_id, int max_routes,
     int n = 0;
     for (int i = 0; i < list.count && n < max_routes; i++)
     {
-        if (to_router_route (h->g, &list.routes[i], &results[n]))
+        /* A rejected alternative is left out (results[n] is reused); only a
+         * rejected best route fails the query. */
+        int st = to_router_route (h->g, &list.routes[i], &results[n]);
+        if (st == ROUTER_OK)
         {
             n++;
         }
         else if (i == 0)
         {
             route_list_free (&list);
-            return ROUTER_ERR_TOO_MANY_LEGS;
+            return st;
         }
     }
     route_list_free (&list);
@@ -195,6 +209,8 @@ size_t router_layout (const char *name)
         LAYOUT_FIELD (RouterLeg, wait_s),
         LAYOUT_FIELD (RouterLeg, ride_s),
         LAYOUT_FIELD (RouterLeg, line),
+        LAYOUT_FIELD (RouterLeg, num_stops),
+        LAYOUT_FIELD (RouterLeg, stops),
         LAYOUT_SIZE (RouterRoute),
         LAYOUT_FIELD (RouterRoute, travel_s),
         LAYOUT_FIELD (RouterRoute, cost_s),
@@ -227,6 +243,7 @@ int router_constant (const char *name, int *out)
     } table[] = {
         CONSTANT (ROUTER_MAX_ROUTES),
         CONSTANT (ROUTER_MAX_LEGS),
+        CONSTANT (ROUTER_MAX_LEG_STOPS),
         CONSTANT (ROUTER_LINE_LEN),
         CONSTANT (ROUTER_ERR_MSG_LEN),
         CONSTANT (ROUTER_OK),
@@ -237,6 +254,7 @@ int router_constant (const char *name, int *out)
         CONSTANT (ROUTER_ERR_NOMEM),
         CONSTANT (ROUTER_ERR_LOAD),
         CONSTANT (ROUTER_ERR_TOO_MANY_LEGS),
+        CONSTANT (ROUTER_ERR_TOO_MANY_STOPS),
     };
     if (name == NULL || out == NULL)
     {
@@ -265,6 +283,7 @@ const char *router_status_str (int status)
         case ROUTER_ERR_NOMEM: return "ROUTER_ERR_NOMEM";
         case ROUTER_ERR_LOAD: return "ROUTER_ERR_LOAD";
         case ROUTER_ERR_TOO_MANY_LEGS: return "ROUTER_ERR_TOO_MANY_LEGS";
+        case ROUTER_ERR_TOO_MANY_STOPS: return "ROUTER_ERR_TOO_MANY_STOPS";
         default: return "ROUTER_UNKNOWN";
     }
 }

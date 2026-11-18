@@ -31,6 +31,7 @@ _LIB_PATH = Path(__file__).resolve().parent.parent / "build" / "router" / "libro
 
 MAX_ROUTES = 8           # ROUTER_MAX_ROUTES
 MAX_LEGS = 16            # ROUTER_MAX_LEGS
+MAX_LEG_STOPS = 64       # ROUTER_MAX_LEG_STOPS
 LINE_LEN = 21            # ROUTER_LINE_LEN
 ERR_MSG_LEN = 256        # ROUTER_ERR_MSG_LEN
 
@@ -43,14 +44,15 @@ ERR_BAD_ARG = 4
 ERR_NOMEM = 5
 ERR_LOAD = 6
 ERR_TOO_MANY_LEGS = 7
+ERR_TOO_MANY_STOPS = 8
 
 
 def _constants():
     """C name -> this module's value, read at call time (so a test can patch one)."""
     g = globals()
-    names = ("MAX_ROUTES", "MAX_LEGS", "LINE_LEN", "ERR_MSG_LEN",
+    names = ("MAX_ROUTES", "MAX_LEGS", "MAX_LEG_STOPS", "LINE_LEN", "ERR_MSG_LEN",
              "OK", "NO_ROUTE", "ERR_NULL", "ERR_BAD_STOP", "ERR_BAD_ARG",
-             "ERR_NOMEM", "ERR_LOAD", "ERR_TOO_MANY_LEGS")
+             "ERR_NOMEM", "ERR_LOAD", "ERR_TOO_MANY_LEGS", "ERR_TOO_MANY_STOPS")
     return {f"ROUTER_{name}": g[name] for name in names}
 
 
@@ -62,6 +64,8 @@ class _RouterLeg(ctypes.Structure):
         ("wait_s", ctypes.c_int),
         ("ride_s", ctypes.c_int),
         ("line", ctypes.c_char * LINE_LEN),
+        ("num_stops", ctypes.c_int),
+        ("stops", ctypes.c_int * MAX_LEG_STOPS),
     ]
 
 
@@ -87,6 +91,8 @@ class Stop(NamedTuple):
 
 @dataclass(frozen=True)
 class Leg:
+    """One continuous ride. stops: tuple of Stop, every stop passed in ride
+    order, stops[0] the board stop and stops[-1] the alight stop."""
     line: str
     direction: int
     board_id: int
@@ -95,6 +101,7 @@ class Leg:
     alight_name: str
     wait_s: int
     ride_s: int
+    stops: tuple
 
     @property
     def wait_min(self):
@@ -254,6 +261,9 @@ class Router:
         Returns [] when the stops aren't connected. Raises TypeError for a
         non-int id, ValueError for an unknown stop id or max_routes outside
         1..MAX_ROUTES, RuntimeError for other C errors or a closed Router.
+        An alternative with more than MAX_LEGS legs or a leg of more than
+        MAX_LEG_STOPS stops is left out; a best route like that raises
+        RuntimeError (ROUTER_ERR_TOO_MANY_LEGS / ROUTER_ERR_TOO_MANY_STOPS).
         """
         if self._handle is None:
             raise RuntimeError("Router is closed")
@@ -289,6 +299,7 @@ class Router:
                 alight_name=self._stops[leg.alight_stop].name,
                 wait_s=leg.wait_s,
                 ride_s=leg.ride_s,
+                stops=tuple(self._stops[i] for i in leg.stops[:leg.num_stops]),
             )
             for leg in r.legs[:r.num_legs]
         )

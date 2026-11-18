@@ -31,6 +31,8 @@
 
 #define ROUTER_MAX_ROUTES  DIJKSTRA_MAX_ROUTES   /* 8: best + alternatives */
 #define ROUTER_MAX_LEGS    16
+#define ROUTER_MAX_LEG_STOPS 64                  /* stops per leg, board and alight
+                                                    included: at most 63 segments */
 #define ROUTER_LINE_LEN    NAME_LEN              /* 21, including the '\0' */
 #define ROUTER_ERR_MSG_LEN 256
 
@@ -43,7 +45,9 @@ typedef enum RouterStatus
     ROUTER_ERR_BAD_ARG = 4,        /* max_routes not in [1, ROUTER_MAX_ROUTES] */
     ROUTER_ERR_NOMEM = 5,
     ROUTER_ERR_LOAD = 6,           /* a data file is missing or breaks the contract */
-    ROUTER_ERR_TOO_MANY_LEGS = 7   /* the best route has more than ROUTER_MAX_LEGS legs */
+    ROUTER_ERR_TOO_MANY_LEGS = 7,  /* the best route has more than ROUTER_MAX_LEGS legs */
+    ROUTER_ERR_TOO_MANY_STOPS = 8  /* the best route has a leg with more than
+                                      ROUTER_MAX_LEG_STOPS stops */
 } RouterStatus;
 
 /* One continuous ride: consecutive segments of one line and direction. */
@@ -55,6 +59,11 @@ typedef struct RouterLeg
     int wait_s;                    /* frequency_min * 30 */
     int ride_s;                    /* sum of duration_s of the segments ridden */
     char line[ROUTER_LINE_LEN];    /* NUL-terminated */
+    int num_stops;                 /* 2..ROUTER_MAX_LEG_STOPS */
+    int stops[ROUTER_MAX_LEG_STOPS];   /* stops[0..num_stops) valid: every stop_id
+                                          passed, in ride order; stops[0] ==
+                                          board_stop, stops[num_stops - 1] ==
+                                          alight_stop. Never truncated. */
 } RouterLeg;
 
 typedef struct RouterRoute
@@ -79,8 +88,10 @@ int router_open (const char *stops_path, const char *segments_path,
  * max_routes entries; results[0..*count) are filled. On any status other than
  * ROUTER_OK, *count is 0 (unless count itself is NULL). from_id == to_id
  * gives one route with no legs. An alternative with more than
- * ROUTER_MAX_LEGS legs is left out, so *count may be less than the number of
- * routes found; only a best route that long gives ROUTER_ERR_TOO_MANY_LEGS. */
+ * ROUTER_MAX_LEGS legs, or with a leg of more than ROUTER_MAX_LEG_STOPS
+ * stops, is left out, so *count may be less than the number of routes found;
+ * only a best route like that gives ROUTER_ERR_TOO_MANY_LEGS or
+ * ROUTER_ERR_TOO_MANY_STOPS. A leg's stops are never truncated. */
 int router_query (const RouterHandle *h, int from_id, int to_id, int max_routes,
                   RouterRoute *results, int *count);
 
@@ -92,12 +103,13 @@ void router_close (RouterHandle *h);
 int router_num_stops (const RouterHandle *h, int *out);
 
 /* sizeof a struct ("RouterLeg", "RouterRoute") or offsetof a field
- * ("RouterLeg.ride_s", "RouterRoute.legs", ...); (size_t)-1 if unknown. */
+ * ("RouterLeg.ride_s", "RouterLeg.stops", "RouterRoute.legs", ...);
+ * (size_t)-1 if unknown. */
 size_t router_layout (const char *name);
 
 /* Value of a public constant by name: "ROUTER_MAX_ROUTES", "ROUTER_MAX_LEGS",
- * "ROUTER_LINE_LEN", "ROUTER_ERR_MSG_LEN", or a status ("ROUTER_OK" ...
- * "ROUTER_ERR_TOO_MANY_LEGS"). ROUTER_ERR_NULL if name or out is NULL,
+ * "ROUTER_MAX_LEG_STOPS", "ROUTER_LINE_LEN", "ROUTER_ERR_MSG_LEN", or a status
+ * ("ROUTER_OK" ... "ROUTER_ERR_TOO_MANY_STOPS"). ROUTER_ERR_NULL if name or out is NULL,
  * ROUTER_ERR_BAD_ARG if the name is unknown (*out unchanged on any error). */
 int router_constant (const char *name, int *out);
 
