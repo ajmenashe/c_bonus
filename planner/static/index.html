@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusRoute Map</title>
+<!-- Leaflet 1.9.4, pinned, with the SRI hashes published at leafletjs.com/download.html -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f7f9; --text: #1d2330; --muted: #5d6675;
+    --border: #d9dde3; --accent: #1f5fbf; --card: #ffffff; --sel: #e8f0fc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15181d; --panel: #1c2027; --text: #e6e9ee; --muted: #9aa3b2;
+      --border: #333a45; --accent: #7fb0ff; --card: #232832; --sel: #24344d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15181d; --panel: #1c2027; --text: #e6e9ee; --muted: #9aa3b2;
+    --border: #333a45; --accent: #7fb0ff; --card: #232832; --sel: #24344d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; height: 100vh;
+  }
+  #panel {
+    width: 360px; flex: none; overflow-y: auto; padding: 16px;
+    background: var(--panel); border-right: 1px solid var(--border);
+  }
+  #map { flex: 1; min-width: 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  select, button { font: inherit; color: var(--text); }
+  select {
+    width: 100%; padding: 7px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--card);
+  }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button {
+    flex: 1; padding: 7px 10px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card);
+  }
+  .row button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #status { margin: 14px 0 8px; color: var(--muted); font-size: 13px; min-height: 1.4em; }
+  #status.error { color: #c62828; }
+  #routes { list-style: none; padding: 0; margin: 0; }
+  .route {
+    width: 100%; text-align: left; cursor: pointer; margin: 0 0 8px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+  }
+  .route[aria-pressed="true"] { background: var(--sel); border-color: var(--accent); }
+  .route .head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .route .meta { color: var(--muted); font-size: 13px; margin: 2px 0 6px; }
+  .leg { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 4px; }
+  .badge {
+    flex: none; min-width: 34px; text-align: center; border-radius: 4px; padding: 1px 5px;
+    color: #fff; font-weight: 700; font-size: 12px;
+  }
+  .legend {
+    background: var(--card); color: var(--text); padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--border); font-size: 12px; line-height: 1.7;
+  }
+  .legend i { display: inline-block; width: 22px; height: 4px; margin-right: 6px; vertical-align: middle; }
+  .legend .dash { background: none !important; border-top: 3px dashed var(--muted); height: 0; }
+  #offline {
+    display: none; padding: 24px; color: var(--muted);
+  }
+  @media (max-width: 720px) {
+    body { flex-direction: column; height: auto; min-height: 100vh; }
+    #panel { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    #map { height: 70vh; flex: none; }
+  }
+</style>
+</head>
+<body>
+<aside id="panel">
+  <h1>CampusRoute</h1>
+  <p class="sub">Click a stop for <b>From</b>, then another for <b>To</b>, or use the lists.
+    Routes are computed by the C router.</p>
+
+  <label for="from">From</label>
+  <select id="from"></select>
+  <label for="to">To</label>
+  <select id="to"></select>
+  <div class="row">
+    <button id="swap" type="button" title="Swap From and To">Swap</button>
+    <button id="go" type="button" class="primary">Find routes</button>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <ul id="routes"></ul>
+</aside>
+<main id="map"><p id="offline">The map library (Leaflet) could not be loaded. It comes from
+  unpkg.com, so this browser needs internet access. The route list on the left still works.</p></main>
+
+<script>
+"use strict";
+// Stop names come from data files: they only ever go into the page as text
+// (textContent or a DOM node), never as HTML.
+
+const LINE_COLORS = { "42": "#1f6fd1", "68": "#e8710a", "19": "#8e44ad", "7": "#1e9e5a", "lr3": "#d32f2f" };
+const FALLBACK_COLORS = ["#00838f", "#6d4c41", "#c2185b", "#455a64"];
+const BEST_WEIGHT = 7, ALT_WEIGHT = 4;
+
+const $ = (id) => document.getElementById(id);
+const stops = new Map();          // id -> {id, name, lat, lon}
+const stopMarkers = new Map();    // id -> L.circleMarker
+let routeLayers = [];             // per route: array of polylines
+let selected = 0;
+let map = null;
+
+function lineColor(line) {
+  if (LINE_COLORS[line]) return LINE_COLORS[line];
+  let h = 0;
+  for (const ch of line) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FALLBACK_COLORS[h % FALLBACK_COLORS.length];
+}
+
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props || {});
+  for (const c of children) node.append(c);   // strings become text nodes
+  return node;
+}
+
+const mins = (s) => (s / 60).toFixed(1) + " min";
+
+function setStatus(text, isError) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+
+// --- map --------------------------------------------------------------------
+
+function initMap() {
+  if (typeof L === "undefined") {
+    $("offline").style.display = "block";
+    return;
+  }
+  map = L.map("map", { zoomSnap: 0.25 });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+
+  const legend = L.control({ position: "bottomright" });
+  legend.onAdd = () => {
+    const box = el("div", { className: "legend" });
+    for (const [line, color] of Object.entries(LINE_COLORS)) {
+      const swatch = el("i");
+      swatch.style.background = color;
+      box.append(swatch, "Line " + line, el("br"));
+    }
+    const thick = el("i"); thick.style.background = "var(--muted)"; thick.style.height = "6px";
+    box.append(thick, "Best route", el("br"), el("i", { className: "dash" }), "Alternative");
+    return box;
+  };
+  legend.addTo(map);
+}
+
+function drawStops() {
+  if (!map) return;
+  const bounds = [];
+  for (const s of stops.values()) {
+    const m = L.circleMarker([s.lat, s.lon], {
+      radius: 6, color: "#222", weight: 2, fillColor: "#fff", fillOpacity: 1,
+    }).addTo(map);
+    m.bindTooltip(el("span", { textContent: s.name }), { direction: "top", offset: [0, -6] });
+    m.on("click", () => pickStop(s.id));
+    stopMarkers.set(s.id, m);
+    bounds.push([s.lat, s.lon]);
+  }
+  map.fitBounds(bounds, { padding: [30, 30] });
+}
+
+function styleEndpoints() {
+  const from = Number($("from").value), to = Number($("to").value);
+  for (const [id, m] of stopMarkers) {
+    const end = id === from || id === to;
+    m.setStyle({ radius: end ? 9 : 6, weight: end ? 4 : 2,
+                 fillColor: id === from ? "#222" : "#fff" });
+    if (end) m.bringToFront();
+  }
+}
+
+function clearRoutes() {
+  for (const layers of routeLayers) for (const l of layers) l.remove();
+  routeLayers = [];
+}
+
+function drawRoutes(routes) {
+  clearRoutes();
+  if (!map) return;
+  routes.forEach((route, i) => {
+    const layers = route.legs.map((leg) => L.polyline(
+      leg.stops.map((id) => [stops.get(id).lat, stops.get(id).lon]),
+      { color: lineColor(leg.line), weight: i === 0 ? BEST_WEIGHT : ALT_WEIGHT,
+        dashArray: i === 0 ? null : "8 8", lineCap: "round", lineJoin: "round" }));
+    routeLayers.push(layers);
+  });
+  // Alternatives first, so the best route is drawn on top of them.
+  for (let i = routeLayers.length - 1; i >= 0; i--) for (const l of routeLayers[i]) l.addTo(map);
+  highlight(0, true);
+}
+
+function highlight(index, fit) {
+  selected = index;
+  routeLayers.forEach((layers, i) => {
+    for (const l of layers) {
+      l.setStyle({ opacity: i === index ? 1 : 0.3 });
+      if (i === index) l.bringToFront();
+    }
+  });
+  for (const m of stopMarkers.values()) m.bringToFront();
+  document.querySelectorAll(".route").forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+  const layers = routeLayers[index];
+  if (fit && map && layers && layers.length) {
+    map.fitBounds(L.featureGroup(layers).getBounds(), { padding: [40, 40], maxZoom: 15 });
+  }
+}
+
+// --- panel ------------------------------------------------------------------
+
+function fillSelects() {
+  for (const select of [$("from"), $("to")]) {
+    select.replaceChildren(el("option", { value: "", textContent: "Choose a stop" }));
+    const sorted = [...stops.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const s of sorted) select.append(el("option", { value: String(s.id), textContent: s.name }));
+  }
+}
+
+function pickStop(id) {
+  const from = $("from"), to = $("to");
+  if (from.value === "" || to.value !== "") {
+    from.value = String(id);
+    to.value = "";
+    clearRoutes();
+    $("routes").replaceChildren();
+    setStatus("Now pick the destination.");
+  } else {
+    to.value = String(id);
+    findRoutes();
+  }
+  styleEndpoints();
+}
+
+function renderList(routes) {
+  const list = $("routes");
+  list.replaceChildren();
+  routes.forEach((route, i) => {
+    const card = el("button", { type: "button", className: "route" },
+      el("div", { className: "head" },
+        el("span", { textContent: i === 0 ? "Best" : `Alternative ${i}` }),
+        el("span", { textContent: mins(route.travel_s) })),
+      el("div", { className: "meta",
+        textContent: `${route.transfers} transfer${route.transfers === 1 ? "" : "s"} · cost ${route.cost_s} s` }));
+    for (const leg of route.legs) {
+      const badge = el("span", { className: "badge", textContent: leg.line });
+      badge.style.background = lineColor(leg.line);
+      card.append(el("div", { className: "leg" }, badge,
+        el("span", { textContent:
+          `${leg.board_name} → ${leg.alight_name}: wait ${mins(leg.wait_s)}, ` +
+          `ride ${mins(leg.ride_s)} (${leg.stops.length - 1} stop${leg.stops.length === 2 ? "" : "s"})` })));
+    }
+    card.addEventListener("click", () => highlight(i, true));
+    list.append(el("li", {}, card));
+  });
+}
+
+async function findRoutes() {
+  const from = $("from").value, to = $("to").value;
+  styleEndpoints();
+  if (from === "" || to === "") {
+    setStatus("Pick both stops.", true);
+    return;
+  }
+  setStatus("Searching…");
+  try {
+    const data = await getJSON(`/api/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    const routes = data.routes;
+    if (routes.length === 0) {
+      clearRoutes();
+      $("routes").replaceChildren();
+      setStatus("No route between these stops. The light rail (lr3) has no walking links to the buses yet.");
+      return;
+    }
+    if (routes[0].legs.length === 0) {
+      clearRoutes();
+      $("routes").replaceChildren();
+      setStatus("From and To are the same stop.");
+      return;
+    }
+    setStatus(`${routes.length} route${routes.length === 1 ? "" : "s"}, best first. Click one to highlight it.`);
+    renderList(routes);
+    drawRoutes(routes);
+  } catch (err) {
+    setStatus("Error: " + err.message, true);
+  }
+}
+
+$("go").addEventListener("click", findRoutes);
+$("swap").addEventListener("click", () => {
+  const f = $("from").value;
+  $("from").value = $("to").value;
+  $("to").value = f;
+  if ($("from").value !== "" && $("to").value !== "") findRoutes(); else styleEndpoints();
+});
+$("from").addEventListener("change", styleEndpoints);
+$("to").addEventListener("change", () => { if ($("from").value !== "") findRoutes(); else styleEndpoints(); });
+
+(async () => {
+  initMap();
+  try {
+    const data = await getJSON("/api/stops");
+    for (const s of data.stops) stops.set(s.id, s);
+    fillSelects();
+    drawStops();
+    setStatus(`${stops.size} stops loaded. Pick a starting stop.`);
+  } catch (err) {
+    setStatus("Could not load stops: " + err.message, true);
+  }
+})();
+</script>
+</body>
+</html>

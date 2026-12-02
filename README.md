@@ -269,7 +269,17 @@ The API is careful about the C/Python boundary:
 
 ### The map
 
-The map in `planner/` lets you pick two stops and draws the best route and its alternatives, coloured by line, by calling `planner/router.py`. <!-- VERIFY(Albert) -->
+```bash
+make map        # builds librouter.so, then serves http://127.0.0.1:8000/
+```
+
+Open `http://127.0.0.1:8000/` and click a stop for **From**, then another for **To**, or use the two lists. The best route is drawn as a thick line and the alternatives as dashed lines, each leg in its line's colour and through every stop it passes (`Leg.stops`). The side panel lists each route's time, transfers and legs; click one to highlight it.
+
+- `planner/map_server.py` is a small server built on Python's standard library (`http.server`), so there's nothing to install. It opens one `Router` and answers `/api/stops` and `/api/route?from=I&to=J` with JSON. All routing still runs in C.
+- It listens on `127.0.0.1` only and serves just one file, `planner/static/index.html`. Stop ids must be plain digits in range, or it returns 400.
+- The page uses [Leaflet](https://leafletjs.com) 1.9.4 from unpkg (pinned, with integrity hashes) and OpenStreetMap tiles, so the browser needs internet. Without it, the page says so and the route list still works.
+- Stop names are only ever inserted as text, never as HTML.
+- `tests/test_map_server.py` (30 tests, part of `make test`) checks that every one of the 24 × 24 queries returns exactly what `router.py` returns, the README's 68-then-42 result, `[]` for a pair with no route, and 400 or 404 for 22 bad requests.
 
 **TODO(Albert): map GIF** <!-- VERIFY(Albert) -->
 
