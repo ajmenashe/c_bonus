@@ -52,7 +52,7 @@ flowchart LR
 | `data/` | Network input from Google Maps and the generated `stops.csv` / `segments.csv` | Avi |
 | `tests/`, `fuzz/`, `.github/workflows/` | Comparison tests, fuzzing, CI | Albert |
 | `docs/plans/` | The approved plan for every major piece of work | shared |
-| `CONTRACT.md` | The interfaces between our parts (Part A agreed; Part C draft, pending Albert's sign-off) | shared |
+| `CONTRACT.md` | The interfaces between our parts (Part A and Part C agreed by both) | shared |
 | `AI_LOG.md` | One row per AI session, including what the agent got wrong | shared |
 
 ## Quick start
@@ -534,5 +534,5 @@ Smaller catches from reviewer sessions: `strtod` reading coordinates through the
 
 ## Video and repository
 
-- **Video:** TODO
+- **Video:** https://youtu.be/Moc6QTqkpZw
 - **Repository:** https://github.com/ajmenashe/c_bonus
