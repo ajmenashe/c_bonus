@@ -1,0 +1,9 @@
+stop_id,name,lat,lon
+0,NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN,-90,-180
+1,b,90.0000,180
+002,c,0,0
+----SEGMENTS----
+line,direction,from_stop_id,to_stop_id,distance_m,duration_s,frequency_min
+abcdefghijklmnopqrst,1,0,1,100000,7200,1440
+y,0,2,1,0,1,1
+y,0,1,000,0,1,1
