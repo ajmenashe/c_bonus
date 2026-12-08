@@ -420,9 +420,33 @@ The three `viz-asan-test` suites run under AddressSanitizer and UBSan, with ever
   - **Coverage:** **13,922 pairs** in all. That's the real network's 552 (190 without a route, as in Known limits) plus 40 generated networks. 9,933 pairs have a route, 5,551 of the best routes include a transfer, and 5,644 alternatives are checked. **All match.**
   - **Checking the model itself:** a brute-force search that tries every sequence of rides agrees with the model on 300 tiny networks, and with the router directly on 60.
   - **Checking the checks:** two router builds with planted bugs both fail these tests. One brings back the old "any segment of the same line is staying on" bug (6 failures); the other is a transfer that forgets its wait (51 failures).
-- **Property checks** that must always hold, whatever the input: **TODO(Albert): number of properties** properties over **TODO(Albert): number of generated networks** generated networks, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
-- **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it: **TODO(Albert): fuzzing result**. <!-- VERIFY(Albert) -->
-- **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest, builds everything with `make all` (so any warning fails CI), runs `make test`, then runs `make viz-asan-test`.
+- **Property checks** (`tests/test_router_properties.py`).
+  - **The networks:** `tests/netgen.py` generates seeded, contract-valid networks in seven shapes: random, loops (a line passing a stop twice), hub, parallel duplicate lines, disconnected islands, long lines, and extreme durations and frequencies.
+  - **The 10 properties, checked on every ordered pair:**
+    1. the best route is optimal (the networkx model again)
+    2. the legs form a valid path
+    3. the numbers add up
+    4. the ranking and filter rules hold (best first, costs never decrease, at most 8 routes, no duplicates, alternatives within +30 min that never revisit a stop)
+    5. same stop gives an empty route
+    6. results are deterministic
+    7. a slower segment never lowers a cost
+    8. an extra line never raises one
+    9. renumbering the stops changes nothing
+    10. an extra line never takes a route away
+  - **Results:** `make test` runs 50 networks. A run over **2,000 networks** (619,489 pairs) passed all 12,000 tests in 5 min 41 s: `PROPS_NETWORKS=2000 python3 -m pytest tests/test_router_properties.py`.
+  - **Checking the checks:** the same two planted-bug builds fail them (12 and 80 failures).
+- **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it (`fuzz/`, plan in `docs/plans/fuzzing.md`).
+  - **How it works:**
+    - **The harness:** `fuzz/fuzz_graph.c` splits each input into the two files and loads it three times. The first load is normal and the second checks it's deterministic. The third makes one allocation fail and must return `GRAPH_ERR_NOMEM` with nothing leaked.
+    - **What it checks:**
+      - the allocation counter is back to zero
+      - every stop, edge and adjacency list is within the contract's limits
+      - every error has a status, a file and line prefix that match, and `*out == NULL`
+    - **The driver:** `fuzz/driver.c` runs the harness under ASan and UBSan with plain gcc, so libFuzzer isn't needed. It mutates both bytes and CSV structure (lines, fields, boundary numbers, 512-byte lines, generated inputs at the 10,000-stop and 100,000-segment limits).
+    - **Running it:** `make fuzz-smoke` runs it for 60 s in CI. `make fuzz-libfuzzer` runs the same harness under libFuzzer where that's installed.
+  - **Results:** a 10-minute run (`make fuzz FUZZ_SEED=2`) tried **164,381 inputs (493,143 loads)**. It reached all 18 input-error codes and 5,779 valid loads and **found no bug**.
+  - **Checking the fuzzer:** three planted bugs in a scratch copy of `graph.c` were all found within seconds: a one-byte heap overflow in the line reader (ASan), a leak on an error path (the allocation counter), and a dropped "from ≠ to" rule (the invariants).
+- **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest and networkx, builds everything with `make all` (so any warning fails CI), runs `make test`, then runs `make viz-asan-test`, `make fuzz-smoke` and `make bench-smoke`. If fuzzing finds a crash, the crashing inputs are uploaded as a CI artifact.
 
 ## Speed: C vs Python
 
