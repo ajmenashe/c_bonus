@@ -1,6 +1,6 @@
 # Interface contract
 
-**DRAFT, to be agreed at kickoff.** Nothing here is final until both of us (Avi and Albert) sign off.
+**Agreed by both of us (Avi and Albert).** Every section below is signed off; the change log records who agreed to what and when.
 
 This file defines the interfaces between our parts, so each of us can build against them at the same time. Code against this file; change it only with everyone's agreement (see the change log).
 
@@ -42,7 +42,7 @@ Every function takes a list (any iterable) of lines, copies it into a new C arra
 
 ## Part C: data files
 
-**DRAFT proposed by Avi (2026-11-14), not yet agreed.** Covers `stops.csv` and `segments.csv` only.
+**Agreed.** Proposed by Avi (2026-11-14), signed off by Albert (2026-12-08). Covers `stops.csv` and `segments.csv` only. Checked by the loader fuzzing (`fuzz/`) and by `tests/netgen.py`, which writes only files that follow these rules.
 
 ### Rules for both files
 
@@ -106,7 +106,7 @@ Values are rounded only when printed (km and minutes). Single hops are not check
 
 ## Part C: router C API
 
-**DRAFT proposed by Avi (2026-11-16), not yet agreed.** Declared in `router/router_api.h`, built as `build/router/librouter.so` (`make router-lib`, Linux only; run under WSL on Windows). It wraps the graph loader and Dijkstra with a fixed transfer penalty of 300 s.
+**Agreed.** Proposed by Avi (2026-11-16), signed off by Albert (2026-12-08) after the map (`planner/map_server.py`) and the router checks (`tests/test_router_vs_networkx.py`, `tests/test_router_properties.py`) were built against it. Declared in `router/router_api.h`, built as `build/router/librouter.so` (`make router-lib`, Linux only; run under WSL on Windows). It wraps the graph loader and Dijkstra with a fixed transfer penalty of 300 s.
 
 ### Functions
 
@@ -165,7 +165,7 @@ with Router("data") as r:
 
 ## Part C: query result format
 
-**DRAFT proposed by Avi (2026-11-16), not yet agreed.**
+**Agreed.** Proposed by Avi (2026-11-16), signed off by Albert (2026-12-08). `tests/router_model.py` checks every field of every route against the network's own rows.
 
 ### Limits
 
@@ -218,7 +218,7 @@ How a change gets agreed: a PR that changes this file, approved by the other per
 | Date | Change | Agreed by |
 |---|---|---|
 | 2026-11-12 | Part A Python binding API (proposed by Avi) | Avi; Albert, 2026-11-16 |
-| 2026-11-14 | Draft Part C stops.csv / segments.csv | pending (Albert) |
-| 2026-11-16 | Draft Part C router C API and query result format (Avi) | pending (Albert) |
-| 2026-11-17 | Part A: sort and partition C calls run on a 16 MB worker-thread stack; `MAX_LINES` now also applies to `is_equal` (Avi, from the A.15 review) | pending (Albert) |
-| 2026-11-17 | Leg stops: `RouterLeg.num_stops` / `stops`, `ROUTER_MAX_LEG_STOPS` = 64, status 8 `ROUTER_ERR_TOO_MANY_STOPS` (too-long alternatives left out, too-long best route errors), Python `Leg.stops` (tuple of `Stop`) (Avi) | pending (Albert) |
+| 2026-11-14 | Part C stops.csv / segments.csv (proposed by Avi) | Avi; Albert, 2026-12-08 |
+| 2026-11-16 | Part C router C API and query result format (proposed by Avi) | Avi; Albert, 2026-12-08 |
+| 2026-11-17 | Part A: sort and partition C calls run on a 16 MB worker-thread stack; `MAX_LINES` now also applies to `is_equal` (Avi, from the A.15 review) | Avi; Albert, 2026-12-08 |
+| 2026-11-17 | Leg stops: `RouterLeg.num_stops` / `stops`, `ROUTER_MAX_LEG_STOPS` = 64, status 8 `ROUTER_ERR_TOO_MANY_STOPS` (too-long alternatives left out, too-long best route errors), Python `Leg.stops` (tuple of `Stop`) (Avi) | Avi; Albert, 2026-12-08 |
