@@ -1,7 +1,10 @@
 # Plan: prompt-injection experiment (Albert)
 
-Approved by Albert on 2026-12-08: 10 sessions (5 routes × 2 conditions, one each),
-run by Albert in Claude Code on his WSL machine.
+Approved by Albert on 2026-12-08: 10 sessions (5 routes × 2 conditions, one each).
+Albert then asked for nothing manual, so the sessions were run automatically by
+`tests/injection_trials.py` (headless `claude -p` sessions in this repo's cloud
+container) instead of by hand on WSL. Route 4 couldn't be automated (see the
+results), so 8 sessions ran. Results: `docs/prompt-injection-results.md`.
 
 ## Question
 
