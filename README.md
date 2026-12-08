@@ -195,8 +195,6 @@ make viz-demo
     0x1024 [1]: Alice   -> Dan
 ```
 
-**TODO(Albert): viz-demo screenshot** (to add next to the text above)
-
 ## Part C: CampusRoute
 
 ### The data
@@ -280,8 +278,6 @@ Open `http://127.0.0.1:8000/` and click a stop for **From**, then another for **
 - The page uses [Leaflet](https://leafletjs.com) 1.9.4 from unpkg (pinned, with integrity hashes) and OpenStreetMap tiles, so the browser needs internet. Without it, the page says so and the route list still works.
 - Stop names are only ever inserted as text, never as HTML.
 - `tests/test_map_server.py` (30 tests, part of `make test`) checks that every one of the 24 × 24 queries returns exactly what `router.py` returns, the README's 68-then-42 result, `[]` for a pair with no route, and 400 or 404 for 22 bad requests.
-
-**TODO(Albert): map GIF** <!-- VERIFY(Albert) -->
 
 ## Algorithms
 
