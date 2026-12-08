@@ -17,8 +17,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install pytest
-        run: python -m pip install pytest
+      # networkx: the reference model in tests/router_model.py (docs/plans/router-checks.md)
+      - name: Install pytest and networkx
+        run: python -m pip install pytest networkx==3.7
 
       - name: Build C code (-Wall -Wextra -Werror)
         run: make all
@@ -29,3 +30,21 @@ jobs:
       # Part B visualizer (B.8): C tests and the CLI under AddressSanitizer + UBSan.
       - name: Visualizer tests under ASan/UBSan
         run: make viz-asan-test
+
+      # Graph loader fuzzing (docs/plans/fuzzing.md): replay the seeds and
+      # regressions, then 60 s of fixed-seed fuzzing under ASan/UBSan.
+      - name: Fuzz smoke (ASan/UBSan)
+        run: make fuzz-smoke
+
+      # Checks the benchmark still runs and Python still agrees with C; real
+      # timings come from `make bench` on a quiet machine, not from CI.
+      - name: Benchmark smoke
+        run: make bench-smoke
+
+      - name: Upload crashing fuzz inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: build/fuzz/crashes/
+          if-no-files-found: ignore

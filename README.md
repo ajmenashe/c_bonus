@@ -410,7 +410,16 @@ The three `viz-asan-test` suites run under AddressSanitizer and UBSan, with ever
 
 ### Comparison tests, property checks and CI (Albert)
 
-- **Brute-force checker against networkx.** A brute-force checker in **TODO(Albert): checker file** enumerates the routes between every pair of stops and compares the router's best route and costs with a networkx model of the same network: **TODO(Albert): number of pairs** pairs, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
+- **Comparison with networkx** (`tests/test_router_vs_networkx.py`, models in `tests/router_model.py`).
+  - **The model:** an independent networkx model is built from the cost rules, not from the C code. It has "on foot at a stop" and "on the vehicle after segment e" nodes, where the C code instead relaxes every departure from an arrival.
+  - **What's compared, for every ordered pair:**
+    - the best cost must equal the model's shortest path
+    - "no route" must match
+    - every leg must be a real run of its line's rows, with ride, wait, travel, transfers and cost adding up
+    - every alternative must cost what the model says the best trip starting on that line costs
+  - **Coverage:** **13,922 pairs** in all. That's the real network's 552 (190 without a route, as in Known limits) plus 40 generated networks. 9,933 pairs have a route, 5,551 of the best routes include a transfer, and 5,644 alternatives are checked. **All match.**
+  - **Checking the model itself:** a brute-force search that tries every sequence of rides agrees with the model on 300 tiny networks, and with the router directly on 60.
+  - **Checking the checks:** two router builds with planted bugs both fail these tests. One brings back the old "any segment of the same line is staying on" bug (6 failures); the other is a transfer that forgets its wait (51 failures).
 - **Property checks** that must always hold, whatever the input: **TODO(Albert): number of properties** properties over **TODO(Albert): number of generated networks** generated networks, **TODO(Albert): result**. <!-- VERIFY(Albert) -->
 - **Fuzzing** of the loader through `graph_load_streams`, the entry point meant for it: **TODO(Albert): fuzzing result**. <!-- VERIFY(Albert) -->
 - **CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request on `ubuntu-latest` with Python 3.12: it installs pytest, builds everything with `make all` (so any warning fails CI), runs `make test`, then runs `make viz-asan-test`.

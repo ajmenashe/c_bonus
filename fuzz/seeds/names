@@ -1,0 +1,6 @@
+stop_id,name,lat,lon
+0,Safra Campus/University Entry Terminal,31.7,35.2
+1,a b-c.d(e)&f;g:h!,31.8,35.3
+----SEGMENTS----
+line,direction,from_stop_id,to_stop_id,distance_m,duration_s,frequency_min
+x,0,0,1,500,60,15
