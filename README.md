@@ -450,9 +450,22 @@ The three `viz-asan-test` suites run under AddressSanitizer and UBSan, with ever
 
 ## Speed: C vs Python
 
-The same queries were run through the C engine and through **TODO(Albert): Python baseline**: **TODO(Albert): number of queries** queries, C was **TODO(Albert): speed-up** faster. <!-- VERIFY(Albert) -->
+The same queries were run through the C engine and through `bench/py_router.py`, a pure-Python version of the same best-route search (same states and rules, `heapq` for the queue). Before anything is timed, Python's best cost has to equal C's on every query, or the benchmark stops.
 
-**TODO(Albert): speed table** <!-- VERIFY(Albert) -->
+Four networks were tested: the real one (all 552 pairs), and generated city-like grids of about 1,000, 10,000 and 100,000 segments, the last at the loader's limit. On these, **the C search was 9× to 26× faster**, and the gap grows with the network.
+
+| Network | Stops | Segments | Queries | C core | C via ctypes (full query) | Pure Python | Python ÷ C core |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| real data | 24 | 54 | 552 | 1.4 µs | 8.9 µs | 12.8 µs | **9×** |
+| grid 1k | 100 | 982 | 1,000 | 43.7 µs | 721.0 µs | 998.6 µs | **23×** |
+| grid 10k | 961 | 9,972 | 300 | 715.5 µs | 11.78 ms | 16.99 ms | **24×** |
+| grid 100k | 10,000 | 99,994 | 40 | 10.49 ms | 123.24 ms | 268.99 ms | **26×** |
+
+Times are per query, the median of 5 to 7 reps after a warm-up. Machine: Intel Xeon @ 2.10 GHz, 4 CPUs, gcc 13.3, Python 3.13. Full details are in `bench/results.md`.
+
+- **C core** is `dijkstra_route()` called from C (`bench/bench_c.c`, `-O2`): the best route only, the same work as the Python version.
+- **C via ctypes** is what the map and `planner/router.py` really call. It's the full query: the best route plus up to 31 alternative searches and the Ex2 ranking, through `librouter.so`. That library is built with the repo's flags, which don't include `-O`. Even doing that much more work, it beats pure Python's single search.
+- **Run it:** `make bench` (a few minutes; rewrites `bench/results.md`). CI runs `make bench-smoke` only, to check the benchmark still runs and still agrees with C; timings from shared CI machines would be noise.
 
 ## Known limits
 

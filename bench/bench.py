@@ -180,7 +180,7 @@ def main():
             "- Generated grids come from `tests/netgen.py` `generate_large(1, n)`: stops on a square "
             "grid, lines of up to 26 stops that wander between neighbouring stops, both directions.\n\n"
             + text)
-        print(f"wrote {args.out.relative_to(ROOT)}")
+        print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":
